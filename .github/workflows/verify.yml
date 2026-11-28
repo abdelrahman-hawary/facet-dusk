@@ -1,0 +1,25 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  fedora:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    env:
+      LANG: C.UTF-8
+      TERM: xterm-256color
+    steps:
+      - name: Install verification tools
+        run: dnf -y install python3 git-core bat ripgrep tree tmux jq less fastfetch util-linux-script ncurses-base
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Trust the runner-mounted checkout in this container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: python3 -B -m facet_dusk verify
+      - name: Check the generated palette reference
+        run: |
+          python3 -B -m facet_dusk docs
+          git diff --exit-code -- docs/PALETTE.md

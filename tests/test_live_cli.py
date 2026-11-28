@@ -1,0 +1,213 @@
+"""Empirical tests running real installed CLI applications against built artifacts."""
+
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+
+from facet_dusk.color import bg_truecolor, fg_truecolor
+from facet_dusk.palette import Palette
+from facet_dusk.targets import build_all
+
+ANSI_ESCAPE_RE = re.compile(rb"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
+
+
+class LiveCliVerificationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.palette = Palette()
+        cls.roles = cls.palette.roles
+
+    def test_truecolor_and_256_pipeline(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="facet-dusk-cli-") as tmp:
+            root = Path(tmp)
+            dist = root / "dist"
+            build_all(self.palette, dist)
+
+            proj = root / "Workspaces" / "alpha" / "beta" / "gamma" / "delta"
+            proj.mkdir(parents=True)
+            (proj / "service.py").write_text(
+                "from dataclasses import dataclass\n"
+                "@dataclass\n"
+                "class Item:\n"
+                "    name: str\n"
+                "    count: int = 1\n"
+                "    def greet(self) -> str:\n"
+                "        return f'hello {self.name}'\n"
+            )
+            (proj / "app.ts").write_text("export function run(port: number): boolean {\n  return port > 0;\n}\n")
+            (proj / "Main.java").write_text("public class Main {\n  @Override public String toString() { return \"ok\"; }\n}\n")
+            (proj / "data.json").write_text('{"service": "facet-dusk", "port": 8080, "ok": true}\n')
+            (proj / "config.yaml").write_text("service:\n  port: 8080\n  mode: strict\n")
+            (proj / "app.log").write_text("INFO booted\nWARN retrying\nERROR failed\n")
+            (proj / "run.sh").write_text("#!/bin/sh\necho ok\n")
+            (proj / "run.sh").chmod(0o755)
+
+            git = ["git", "-C", str(proj)]
+            subprocess.run(git + ["init", "-q"], check=True)
+            subprocess.run(git + ["add", "app.log"], check=True)
+            subprocess.run(
+                git + ["-c", "user.name=Test", "-c", "user.email=t@example.invalid", "commit", "-qm", "init"],
+                check=True,
+                stdout=subprocess.DEVNULL,
+            )
+            (proj / "app.log").write_text("INFO booted\nWARN retrying\nERROR recovered\n")
+
+            bat_cfg = root / "batcfg"
+            (bat_cfg / "themes").mkdir(parents=True)
+            shutil.copyfile(dist / "bat" / f"{self.palette.slug}.tmTheme", bat_cfg / "themes" / f"{self.palette.slug}.tmTheme")
+            bat_env = dict(os.environ, BAT_CONFIG_DIR=str(bat_cfg), BAT_CACHE_PATH=str(root / "batcache"))
+            bat_env.pop("BAT_THEME", None)
+            subprocess.run(["bat", "cache", "--build"], env=bat_env, cwd="/", check=True, capture_output=True)
+
+            sh_src = shlex.quote(str(dist / "bash" / "facet-dusk.sh"))
+            git_inc = shlex.quote(str(dist / "git" / "facet-dusk.gitconfig"))
+            pal_bin = shlex.quote(str(dist / "bin" / "facet-dusk-palette"))
+            cmds = (
+                f". {sh_src}\n"
+                "false\n_facet_dusk_prompt\n[[ $? == 1 && $_FACET_DUSK_L1 == *'x 1'* ]] || exit 12\n"
+                "ls --color=always -la\n"
+                "tree -L 1\n"
+                "grep --color=always ERROR app.log\n"
+                "rg --color=always ERROR app.log\n"
+                "bat --color=always --paging=never --style=numbers service.py app.ts Main.java data.json config.yaml\n"
+                f"git -c include.path={git_inc} --no-pager diff --color=always app.log\n"
+                f"{pal_bin}\n"
+                "printf '%sBAND%s\\n' \"$LESS_TERMCAP_so\" \"$LESS_TERMCAP_se\"\n"
+                "printf 'BAT=%s\\n' \"$BAT_THEME\"\n"
+            )
+            shell = "bash --noprofile --norc -ic " + shlex.quote(cmds)
+            for colorterm in ("truecolor", ""):
+                env = dict(
+                    bat_env,
+                    HOME=str(root),
+                    COLORTERM=colorterm,
+                    TERM="xterm-256color",
+                    HISTFILE="/dev/null",
+                )
+                raw = subprocess.check_output(["script", "-eqc", shell, "/dev/null"], cwd=str(proj), env=env)
+                plain = ANSI_ESCAPE_RE.sub(b"", raw)
+                self.assertIn(b"greet", plain)
+                self.assertIn(b"port: number", plain)
+                self.assertIn(b"@Override", plain)
+                self.assertIn(b"ERROR recovered", plain)
+                if colorterm:
+                    grep_band = (fg_truecolor(self.roles["grep.match_fg"]) + ";" + bg_truecolor(self.roles["grep.match_bg"])).encode()
+                    self.assertIn(b"\x1b[" + grep_band + b"m", raw)
+                    self.assertIn(fg_truecolor(self.roles["syntax.keyword"]).encode(), raw)
+                    self.assertIn(fg_truecolor(self.roles["syntax.decorator"]).encode(), raw)
+                    self.assertIn(bg_truecolor(self.roles["less.standout_bg"]).encode() + b"mBAND", raw)
+                    self.assertIn(f"BAT={self.palette.slug}".encode(), plain)
+                else:
+                    self.assertIn(b"\x1b[38;5;", raw)
+                    self.assertIn(b"BAT=ansi", plain)
+
+    def test_explicit_bat_theme_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            build_all(self.palette, dist)
+            for theme in ("ansi", "FacetDuskPersonal"):
+                env = dict(os.environ, HOME=tmp, BAT_THEME=theme, COLORTERM="truecolor")
+                env.pop("_FACET_DUSK_MANAGED_BAT_THEME", None)
+                env.pop("FACET_DUSK_BAT_THEME", None)
+                command = '. "$1"; printf "%s" "$BAT_THEME"'
+                actual = subprocess.check_output(
+                    ["bash", "--noprofile", "--norc", "-ic", command, "test", dist / "bash/facet-dusk.sh"],
+                    env=env, stderr=subprocess.DEVNULL, text=True)
+                self.assertEqual(actual, theme)
+
+    def test_tmux_and_fastfetch_and_prompt_safety(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="facet-dusk-tmux-") as tmp:
+            root = Path(tmp)
+            dist = root / "dist"
+            build_all(self.palette, dist)
+
+            # tmux truecolor + 256 output check
+            conf = dist / "tmux" / "facet-dusk.tmux.conf"
+            sock = root / "tmux.sock"
+            for mode, expected in (("truecolor", b"38;2;"), ("", b"38;5;")):
+                env = dict(os.environ, COLORTERM=mode, TERM="xterm-256color")
+                cmd = shlex.join(["tmux", "-S", str(sock), "-f", str(conf), "new-session", "sleep 0.2"])
+                raw = subprocess.check_output(["script", "-eqc", cmd, "/dev/null"], env=env, timeout=5)
+                self.assertIn(expected, raw)
+
+            # fastfetch config check
+            ff = subprocess.check_output(
+                ["fastfetch", "--config", str(dist / "fastfetch" / "facet-dusk.jsonc"), "--pipe", "false"]
+            )
+            self.assertIn(fg_truecolor(self.roles["fastfetch.keys"]).encode(), ff)
+
+            # prompt path injection & escape neutralization
+            evil = root / "x$(touch pwned)y" / "esc\x1b[31mred"
+            evil.mkdir(parents=True)
+            rc = root / "rc"
+            rc.write_text(f". {shlex.quote(str(dist / 'bash' / 'facet-dusk.sh'))}\n")
+            out = subprocess.run(
+                ["script", "-qec", f"bash --noprofile --rcfile {shlex.quote(str(rc))} -i", "/dev/null"],
+                input=b"exit\n",
+                cwd=str(evil),
+                capture_output=True,
+                env={
+                    "HOME": str(root),
+                    "COLORTERM": "truecolor",
+                    "LANG": "C.UTF-8",
+                    "TERM": "xterm-256color",
+                    "PATH": os.environ["PATH"],
+                },
+                timeout=10,
+            )
+            text = out.stdout.decode("utf-8", "replace")
+            self.assertFalse((evil / "pwned").exists())
+            self.assertIn("x$(touch pwned)y", text)
+            self.assertIn("esc?[31mred", text)
+
+    def test_readline_completion_and_multiline(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="facet-dusk-rl-") as tmp:
+            root = Path(tmp)
+            dist = root / "dist"
+            build_all(self.palette, dist)
+            rc = root / "bashrc"
+            rc.write_text(
+                f". {shlex.quote(str(dist / 'bash' / 'facet-dusk.sh'))}\n"
+                f"bind -f {shlex.quote(str(dist / 'readline' / 'inputrc'))}\n",
+                encoding="utf-8",
+            )
+            (root / "sample-alpha").touch()
+            (root / "sample-beta").touch()
+            tmux = ["tmux", "-S", str(root / "rl.sock")]
+            env = dict(os.environ, HISTFILE="/dev/null", COLORTERM="truecolor")
+
+            def run(*args: str) -> str:
+                return subprocess.check_output(tmux + list(args), text=True, env=env, timeout=5)
+
+            def wait_for(needle: str) -> None:
+                for _ in range(40):
+                    if needle in run("capture-pane", "-p"):
+                        return
+                    time.sleep(0.05)
+                self.fail(f"Missing {needle!r} in interactive pane")
+
+            cmd = shlex.join(["bash", "--noprofile", "--rcfile", str(rc), "-i"])
+            run("-f", "/dev/null", "new-session", "-d", "-c", str(root), cmd)
+            try:
+                wait_for("❯")
+                run("send-keys", "-l", "ls sample-")
+                run("send-keys", "Tab", "Tab")
+                wait_for("sample-beta")
+                run("send-keys", "C-c")
+                run("send-keys", "-l", "printf '%s\\n' \\")
+                run("send-keys", "Enter")
+                run("send-keys", "-l", "'multiline-ok'")
+                run("send-keys", "Enter")
+                wait_for("multiline-ok")
+            finally:
+                subprocess.run(tmux + ["kill-server"], capture_output=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

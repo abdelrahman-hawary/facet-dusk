@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# facet-dusk-palette - inspect all 16 ANSI slots by index swatch vs truecolor HEX swatch.
+set -u
+self=$(readlink -f "${BASH_SOURCE[0]}")
+dir=$(dirname "$self")
+tsv=$dir/../bash/palette.tsv
+[[ -r $tsv ]] || { echo "facet-dusk-palette: cannot read $tsv" >&2; exit 1; }
+
+printf '\n  ANSI  %-16s %-8s  idx     hex\n' "Slot" "HEX"
+while IFS='|' read -r idx name hex; do
+  r=$((16#${hex:1:2}))
+  g=$((16#${hex:3:2}))
+  b=$((16#${hex:5:2}))
+  printf '  %4d  %-16s %-8s  \e[38;5;8m▏\e[48;5;%dm      \e[0m\e[38;5;8m▕\e[0m \e[38;5;8m▏\e[48;2;%d;%d;%dm      \e[0m\e[38;5;8m▕\e[0m\n' \
+    "$idx" "$name" "$hex" "$idx" "$r" "$g" "$b"
+done <"$tsv"
+printf '\n'
