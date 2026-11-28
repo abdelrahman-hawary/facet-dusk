@@ -10,7 +10,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from facet_dusk.color import hex_to_rgb, rgb_to_hex
+from facet_dusk.color import hex_to_rgb, rgb_csv, rgb_to_hex
 from facet_dusk.palette import Palette
 from facet_dusk.targets import build_all, update_idea_icls
 
@@ -85,6 +85,7 @@ class BuildTargetsTests(unittest.TestCase):
         prof = configparser.ConfigParser()
         prof.read(out / "konsole" / "profile-overrides.ini", encoding="utf-8")
         self.assertEqual(prof["Appearance"]["ColorScheme"], self.palette.slug)
+        self.assertEqual(prof["Scrolling"]["SearchLineColor"], rgb_csv(self.palette.roles["search.current_bg"]))
         self.assertNotIn("General", prof)
         self.assertNotIn("CursorShape", prof["Cursor Options"])
 

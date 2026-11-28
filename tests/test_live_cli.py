@@ -1,5 +1,6 @@
 """Empirical tests running real installed CLI applications against built artifacts."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -73,6 +74,7 @@ class LiveCliVerificationTests(unittest.TestCase):
                 "false\n_facet_dusk_prompt\n[[ $? == 1 && $_FACET_DUSK_L1 == *'x 1'* ]] || exit 12\n"
                 "ls --color=always -la\n"
                 "tree -L 1\n"
+                "jq -C . data.json\n"
                 "grep --color=always ERROR app.log\n"
                 "rg --color=always ERROR app.log\n"
                 "bat --color=always --paging=never --style=numbers service.py app.ts Main.java data.json config.yaml\n"
@@ -96,6 +98,9 @@ class LiveCliVerificationTests(unittest.TestCase):
                 self.assertIn(b"port: number", plain)
                 self.assertIn(b"@Override", plain)
                 self.assertIn(b"ERROR recovered", plain)
+                key_slot = self.palette.ansi_index(self.roles["jq.key"])
+                key_color = 30 + key_slot if key_slot < 8 else 82 + key_slot
+                self.assertIn(f'\x1b[0;{key_color}m"service"'.encode(), raw)
                 if colorterm:
                     grep_band = (fg_truecolor(self.roles["grep.match_fg"]) + ";" + bg_truecolor(self.roles["grep.match_bg"])).encode()
                     self.assertIn(b"\x1b[" + grep_band + b"m", raw)
@@ -141,6 +146,15 @@ class LiveCliVerificationTests(unittest.TestCase):
                 ["fastfetch", "--config", str(dist / "fastfetch" / "facet-dusk.jsonc"), "--pipe", "false"]
             )
             self.assertIn(fg_truecolor(self.roles["fastfetch.keys"]).encode(), ff)
+
+            # Force the intermediate usage state independent of this machine's memory usage.
+            preset = dist / "fastfetch" / "facet-dusk.jsonc"
+            json_text = "\n".join(line for line in preset.read_text().splitlines() if not line.startswith("//"))
+            config = json.loads(json_text)
+            config["modules"] = [{"type": "memory", "percent": {"green": 0, "yellow": 100}}]
+            preset.write_text(json.dumps(config))
+            usage = subprocess.check_output(["fastfetch", "--config", str(preset), "--pipe", "false"])
+            self.assertIn(fg_truecolor(self.roles["status.warning"]).encode(), usage)
 
             # prompt path injection & escape neutralization
             evil = root / "x$(touch pwned)y" / "esc\x1b[31mred"

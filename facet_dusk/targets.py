@@ -295,7 +295,7 @@ def build_gitconfig(palette: Palette) -> str:
     tier = palette.text_tier
     graph_colors = ",".join(
         palette.families[f][tier[f]]
-        for f in ("sapphire", "emerald", "amethyst", "turquoise", "copper")
+        for f in ("sapphire", "emerald", "amethyst", "turquoise", "orchid")
     )
     return f"""# {HEADER}
 # Included from ~/.gitconfig via [include]; unrelated Git settings stay untouched.
@@ -380,7 +380,7 @@ set -g message-style {style(c('tmux.message_fg'), c('tmux.message_bg'))}
 set -g message-command-style {style(c('tmux.message_fg'), c('tmux.message_bg'))}
 setw -g mode-style {style(c('selection.fg'), c('selection.bg'))}
 setw -g copy-mode-match-style {style(c('search.fg'), c('search.bg'))}
-setw -g copy-mode-current-match-style {style(c('search.fg'), c('search.current_bg'))}
+setw -g copy-mode-current-match-style {style(c('search.current_fg'), c('search.current_bg'))}
 set -g display-panes-colour "{c('tmux.border_active')}"
 set -g display-panes-active-colour "{c('tmux.clock')}"
 setw -g clock-mode-colour "{c('tmux.clock')}"
@@ -396,6 +396,13 @@ def build_fastfetch_config(palette: Palette) -> str:
   "logo": {{ "type": "none" }},
   "display": {{
     "separator": "  ",
+    "percent": {{
+      "color": {{
+        "green": "{tc('status.success')}",
+        "yellow": "{tc('status.warning')}",
+        "red": "{tc('status.error')}"
+      }}
+    }},
     "color": {{
       "keys": "{tc('fastfetch.keys')}",
       "title": "{tc('fastfetch.title')}",
@@ -452,7 +459,7 @@ def build_konsole_profile_overrides(palette: Palette) -> str:
         "[Appearance]\n"
         f"ColorScheme={palette.slug}\n\n"
         "[Scrolling]\n"
-        f"SearchLineColor={rgb_csv(palette.roles['search.bg'])}\n"
+        f"SearchLineColor={rgb_csv(palette.roles['search.current_bg'])}\n"
         "SearchLineOpacity=100\n\n"
         "[Cursor Options]\n"
         "UseCustomCursorColor=true\n"
@@ -533,7 +540,7 @@ def update_idea_icls(raw_xml: str, palette: Palette) -> str:
     set_attr("BLOCK_TERMINAL_SEARCH_ENTRY", foreground=roles["search.fg"], background=roles["search.bg"])
     set_attr(
         "BLOCK_TERMINAL_CURRENT_SEARCH_ENTRY",
-        foreground=roles["search.fg"],
+        foreground=roles["search.current_fg"],
         background=roles["search.current_bg"],
     )
     set_attr("CONSOLE_NORMAL_OUTPUT", foreground=foreground)

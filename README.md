@@ -1,8 +1,8 @@
 # Facet Dusk
 
-A dark color system for terminals and editors. Crimson and emerald distinguish deletions from additions. Copper takes the yellow ANSI slot. Periwinkle text and indigo line numbers keep long stretches of ordinary code quieter than the syntax around them.
+A dark color system for terminals and editors. Emerald and crimson distinguish additions from deletions. Orchid marks warnings and edits, and cyan highlights search matches. Periwinkle body text leaves room for the syntax and status colors.
 
-![Python source, a two-line Git diff, and JSON output rendered in a Facet Dusk Konsole session](docs/images/terminal.png)
+![Python, Git, search, and JSON beside Fastfetch and ANSI swatches in tmux on Konsole](docs/images/terminal.png)
 
 ## Try it
 
@@ -16,9 +16,9 @@ python3 -B -m facet_dusk build
 The inspector pairs each indexed swatch with its truecolor equivalent. A difference shows how your current terminal interprets that ANSI slot. For a standalone editor theme, copy `build/zed/facet-dusk.json` to Zed’s themes directory and select **Facet Dusk**.
 
 <details>
-<summary>See the same source in Zed</summary>
+<summary>See Facet Dusk in Zed</summary>
 
-![Python in Zed with copper decorators, turquoise functions, periwinkle text and an indigo gutter](docs/images/editor.png)
+![Python in Zed with orchid decorators, turquoise functions, and periwinkle text](docs/images/editor.png)
 
 </details>
 
@@ -52,7 +52,7 @@ Removal clears managed includes and runtime files. It restores the previous Kons
 
 ## Verify and develop
 
-The exercised environment is Fedora 44 KDE, x86-64, Python 3.14 and Bash 5.3. The Python tooling uses the standard library. The full suite also exercises installed applications and requires Git, bat, ripgrep, tree, tmux, fastfetch and util-linux `script`. The native previews were checked in Konsole 26.08, Zed 1.30 and IntelliJ IDEA 2026.3.
+The exercised environment is Fedora 44 KDE, x86-64, Python 3.14 and Bash 5.3. The Python tooling uses the standard library. The full suite also exercises installed applications and requires Git, bat, jq, ripgrep, tree, tmux, fastfetch and util-linux `script`. The native previews were checked in Konsole 26.08, Zed 1.30 and IntelliJ IDEA 2026.3.
 
 ```bash
 python3 -B -m facet_dusk verify

@@ -7,7 +7,7 @@ from typing import Any
 from facet_dusk.palette import Palette
 
 ANSI_KEYS = ("black", "red", "green", "yellow", "blue", "magenta", "cyan", "white")
-FAMILY_ORDER = ("crimson", "emerald", "sapphire", "amethyst", "turquoise", "copper")
+FAMILY_ORDER = ("crimson", "emerald", "sapphire", "amethyst", "turquoise", "orchid")
 
 UI_REFS: dict[str, str | None] = {
     "background": "=ui.chrome",
@@ -87,7 +87,7 @@ UI_REFS: dict[str, str | None] = {
     "editor.indent_guide": "@border_subtle",
     "editor.indent_guide_active": "@frame/B3",
     "editor.document_highlight.read_background": "sapphire.normal/26",
-    "editor.document_highlight.write_background": "copper.normal/26",
+    "editor.document_highlight.write_background": "orchid.normal/26",
     "editor.document_highlight.bracket_background": "amethyst.normal/40",
     "editor.code_lens.foreground": "@text_muted",
     "editor.diff_hunk.added.background": "~diff_add_bg/D9",
@@ -111,13 +111,13 @@ UI_REFS: dict[str, str | None] = {
 
 STATUS_REFS: dict[str, tuple[str, str, str]] = {
     "error": ("=status.error", "~diff_del_bg", "crimson.normal/73"),
-    "warning": ("=status.warning", "~warning_bg", "copper.normal/73"),
+    "warning": ("=status.warning", "~warning_bg", "orchid.normal/73"),
     "info": ("=status.info", "~info_bg", "sapphire.normal/73"),
     "success": ("=status.success", "~diff_add_bg", "emerald.normal/73"),
     "hint": ("=status.hint", "~hint_bg", "@frame"),
     "created": ("=git.added", "~diff_add_bg", "emerald.normal/73"),
     "deleted": ("=git.deleted", "~diff_del_bg", "crimson.normal/73"),
-    "modified": ("=git.modified", "~warning_bg", "copper.normal/73"),
+    "modified": ("=git.modified", "~warning_bg", "orchid.normal/73"),
     "renamed": ("=git.untracked", "~renamed_bg", "turquoise.normal/73"),
     "conflict": ("crimson.bright", "~diff_del_bg", "crimson.bright/73"),
     "unreachable": ("@text_muted", "=ui.chrome", "@border"),
@@ -134,7 +134,7 @@ VIM_REFS: dict[str, str] = {
     "visual": "sapphire.normal",
     "helix_select": "sapphire.normal",
     "visual_line": "turquoise.normal",
-    "visual_block": "copper.normal",
+    "visual_block": "orchid.normal",
 }
 
 I, B = "italic", 700
@@ -243,8 +243,8 @@ def build_zed_theme(palette: Palette) -> dict[str, Any]:
     for mode, ref in VIM_REFS.items():
         style[f"vim.{mode}.background"] = resolve_ref(ref)
         style[f"vim.{mode}.foreground"] = resolve_ref("@canvas")
-    style["vim.yank.background"] = resolve_ref("copper.normal/4D")
-    style["vim.helix_jump_label.foreground"] = resolve_ref("copper.bright")
+    style["vim.yank.background"] = resolve_ref("orchid.normal/4D")
+    style["vim.helix_jump_label.foreground"] = resolve_ref("orchid.bright")
 
     canvas = palette.foundation["canvas"]
     fg = palette.foundation["text_primary"]
@@ -268,7 +268,7 @@ def build_zed_theme(palette: Palette) -> dict[str, Any]:
             "selection": resolve_ref("=selection.bg/E6"),
         }
     ]
-    for fam in ("turquoise", "emerald", "sapphire", "amethyst", "crimson", "copper"):
+    for fam in ("turquoise", "emerald", "sapphire", "amethyst", "crimson", "orchid"):
         players.append({
             "cursor": resolve_ref(f"{fam}.bright"),
             "background": resolve_ref(f"{fam}.bright"),
