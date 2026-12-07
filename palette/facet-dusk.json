@@ -348,7 +348,6 @@
     "prompt.readonly": "amethyst",
     "prompt.label": "@text_muted",
     "prompt.connector": "@frame",
-    "prompt.icon": "cyan",
     "prompt.seg_a": "@surface_hover",
     "prompt.seg_a_bg": "@surface_hover",
     "prompt.seg_b": "@surface",

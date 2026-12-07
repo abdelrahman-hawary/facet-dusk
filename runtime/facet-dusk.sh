@@ -10,8 +10,7 @@
 # branch, operation, file and sync counts and stash on chamfered indigo segments; the Python or
 # Conda environment, background jobs, slow-command duration and exit status follow on the canvas.
 # The input line closes the connector with a cyan input mark, magenta after a failure. The
-# location mark, the input mark and continuation marks share one column, as do the path and the
-# typed command.
+# input mark and continuation marks share one column; the path and the typed command share another.
 #
 # Opt-outs / overrides:
 #   FACET_DUSK_DISABLE=1        disable this file
@@ -82,9 +81,9 @@ case ${LC_ALL:-${LC_CTYPE:-${LANG-}}} in
   *) _FACET_DUSK_TIER=ascii ;;
 esac
 if [[ $_FACET_DUSK_TIER == ascii ]]; then
-  _FACET_DUSK_G=([top]='+-' [bottom]='+-' [icon]='*' [input]='>' [cont]='.' [fail]='x' [ahead]='^' [behind]='v' [stash]='=' [ellipsis]='...')
+  _FACET_DUSK_G=([top]='+-/' [bottom]='+-' [input]='>' [cont]='.' [fail]='x' [ahead]='^' [behind]='v' [stash]='=' [ellipsis]='...')
 else
-  _FACET_DUSK_G=([top]='┌─' [bottom]='└─' [icon]='◈' [input]='⟫' [cont]='⟫' [fail]='✗' [ahead]='↑' [behind]='↓' [stash]='≡' [ellipsis]='…')
+  _FACET_DUSK_G=([top]='┌─╱' [bottom]='└─' [input]='⟫' [cont]='⟫' [fail]='✗' [ahead]='↑' [behind]='↓' [stash]='≡' [ellipsis]='…')
 fi
 
 # Wrap SGR sequences in \001..\002 so Readline calculates display column width accurately.
@@ -118,6 +117,16 @@ for _facet_dusk_k in seg_a seg_b input input_fail; do
   fi
 done
 unset _facet_dusk_k
+# The context line rises into its first segment at a shallower angle and over a longer run than the
+# input line's edge, so the two openings never read as parallel. In the geometric tier two wedges
+# form one straight slope across a cell and a half; elsewhere a violet diagonal leads in. Either way
+# the path starts in the column where typed commands start.
+if [[ $_FACET_DUSK_TIER == geometric ]]; then
+  _FACET_DUSK_G[top]='┌─'
+  _FACET_DUSK_HEAD="${_FACET_DUSK_E[prompt.seg_a]}🭊🭁${_FACET_DUSK_E[prompt.seg_a_bg]} "
+else
+  _FACET_DUSK_HEAD="${_FACET_DUSK_E[prompt.seg_a_bg]}  "
+fi
 # The input segment: a bold canvas-colored mark on a cyan fill, magenta after a failure.
 _FACET_DUSK_INPUT_B=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.input_glyph]}"$'m\002'
 _FACET_DUSK_INPUT_OK="${_FACET_DUSK_OPEN[2]}${_FACET_DUSK_LEAD}${_FACET_DUSK_INPUT_B}${_FACET_DUSK_G[input]}${_FACET_DUSK_CLOSE[2]}"
@@ -374,10 +383,9 @@ _facet_dusk_prompt() {
     input=$_FACET_DUSK_INPUT_FAIL
   fi
 
-  # The first segment carries the location mark, in the input mark's column. Segments alternate
-  # fills and stand apart by one cell of canvas.
+  # Segments alternate fills and stand apart by one cell of canvas.
   local i l1="${_FACET_DUSK_E[prompt.connector]}${_FACET_DUSK_G[top]}${_FACET_DUSK_RST}"
-  l1+="${_FACET_DUSK_OPEN[0]}${_FACET_DUSK_LEAD}${_FACET_DUSK_E[prompt.icon]}${_FACET_DUSK_G[icon]}${_FACET_DUSK_SR} ${segs[0]} "
+  l1+="${_FACET_DUSK_HEAD}${_FACET_DUSK_SR}${segs[0]} "
   for (( i = 1; i < ${#segs[@]}; i++ )); do
     l1+="${_FACET_DUSK_CLOSE[(i - 1) % 2]}${_FACET_DUSK_OPEN[i % 2]}${_FACET_DUSK_SR} ${segs[i]} "
   done

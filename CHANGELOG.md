@@ -2,6 +2,14 @@
 
 Facet Dusk versions follow `YYYY.MM.N`. The build number counts official releases.
 
+## 2026.12.5 · Build 7
+
+### Prompt
+
+- The context line now rises into its first segment over a cell and a half at a shallow angle, so its opening runs farther than the input line's and no longer parallels it. In Konsole two legacy-computing wedges (U+1FB4A, U+1FB41) form one straight slope, at a third of the steepness of the input segment's edge. Other terminals get a violet `╱` after the connector. The input segment keeps its compact, steep edge.
+- Removed the `◈` location mark and its palette role. The path now starts in the same column as typed commands in every tier, and continuation lines keep `⟫` under the input mark.
+- Rechecked both renders: Konsole 26.08.3 with tmux 3.8, and the IntelliJ IDEA 2026.3 terminal. A pixel audit of the terminal screenshot finds no gray, near-white or warm color beyond glyph-edge blends.
+
 ## 2026.12.4 · Build 6
 
 ### Prompt

@@ -102,7 +102,6 @@ Generated from `palette/facet-dusk.json`. Contrasts are WCAG 2.1 ratios against 
 | `prompt.readonly` | `amethyst` | `#CE63EC` | Amethyst |
 | `prompt.label` | `@text_muted` | `#777DC0` | text muted |
 | `prompt.connector` | `@frame` | `#7349D3` | frame |
-| `prompt.icon` | `cyan` | `#28AAEA` | Cyan |
 | `prompt.seg_a` | `@surface_hover` | `#1C1E3C` | surface hover |
 | `prompt.seg_a_bg` | `@surface_hover` | `#1C1E3C` | surface hover |
 | `prompt.seg_b` | `@surface` | `#14152E` | surface |

@@ -19,14 +19,14 @@ The inspector lists each ANSI slot with its role and pairs the indexed swatch wi
 
 ## The prompt
 
-The Bash prompt draws two connected lines. A thin violet connector runs from the context line down to the input line. Context sits on chamfered indigo segments, and the input line ends in a small cyan segment with a bold `⟫`, which turns magenta after a failed command. The location mark `◈` and the input mark share one column, so the path and the command you type start together. A blank line separates each command's output from the next prompt, and each segment appears only when it has something to say.
+The Bash prompt draws two connected lines. A thin violet connector runs from the context line down to the input line. Context sits on chamfered indigo segments, and the input line ends in a small cyan segment with a bold `⟫`, which turns magenta after a failed command. The path starts in the same column as the command you type, and continuation lines put a quiet `⟫` under the input mark. A blank line separates each command's output from the next prompt, and each segment appears only when it has something to say.
 
 ```text
-┌─ ◈ spectra/web   feature rebase 2/5 !1 +2 ~1 ?3 ≡1   2.4s  ✗ 1
+┌─╱  spectra/web   feature rebase 2/5 !1 +2 ~1 ?3 ≡1   2.4s  ✗ 1
 └─ ⟫ git rebase --continue
 ```
 
-In Konsole, segment edges are slanted, so each segment is a parallelogram. The slants are Unicode legacy-computing wedges, which Konsole draws itself at exact cell geometry. Other terminals get the same layout with square edges, drawn from background fill alone because fonts draw block glyphs shorter than many terminals' line height. Locales without UTF-8 get an ASCII form. Every glyph comes from JetBrains Mono or is drawn by Konsole, so no Nerd Font is needed.
+In Konsole, segment edges are slanted, so each segment is a parallelogram. The slants are Unicode legacy-computing wedges, which Konsole draws itself at exact cell geometry. The context line rises into its first segment over a cell and a half at a shallow angle, while the input segment opens with a short, steep edge, so the two lines never read as parallel arrows. Other terminals get the same layout with square edges, drawn from background fill alone because fonts draw block glyphs shorter than many terminals' line height, and a violet `╱` leads into the context line. Locales without UTF-8 get an ASCII form. Every glyph comes from JetBrains Mono or is drawn by Konsole, so no Nerd Font is needed.
 
 - **Path:** the first segment. Inside a Git repository the path starts at the repository root, in bold (`spectra/web`). Elsewhere it starts at `~` or `/`, with the current directory in bold. A directory you can't write to gets `ro`.
 - **Git:** a segment of its own: the branch, or `@` and a short commit when detached. During a rebase, merge, cherry-pick, revert, bisect or `git am` it names the operation and the rebase step, and keeps showing the branch being rebased. Then conflicts (`!`), staged additions (`+`), modifications (`~`), deletions (`-`), untracked files (`?`), commits ahead (`↑`) and behind (`↓`), and stash entries (`≡`). Outside a repository the prompt starts no `git` process.
