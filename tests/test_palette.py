@@ -114,8 +114,9 @@ class PaletteScienceTests(unittest.TestCase):
         found = self.palette.foundation
         self.assertGreaterEqual(wcag_contrast(found["gutter"], found["surface"]), 4.5)
         self.assertGreaterEqual(wcag_contrast(found["frame"], self.canvas), 3.0, "UI component contrast")
-        # Long-session comfort on black: crisp body text that stops short of full white.
-        self.assertTrue(12.0 <= wcag_contrast(found["text_primary"], self.canvas) <= 15.5)
+        # Long-session comfort on pure black: body text well above AAA, but below the glare range
+        # where near-white text halos against the canvas.
+        self.assertTrue(10.5 <= wcag_contrast(found["text_primary"], self.canvas) <= 13.0)
         self.assertGreaterEqual(wcag_contrast(found["text_primary"], found["selection"]), 7.0)
         self.assertGreaterEqual(wcag_contrast(found["text_secondary"], self.canvas), 7.0)
         self.assertGreaterEqual(wcag_contrast(found["text_muted"], self.canvas), 4.8)

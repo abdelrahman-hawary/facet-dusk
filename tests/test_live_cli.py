@@ -117,6 +117,88 @@ class LiveCliVerificationTests(unittest.TestCase):
                     self.assertIn(b"\x1b[38;5;", raw)
                     self.assertIn(b"BAT=ansi", plain)
 
+    def test_prompt_context_segments(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="facet-dusk-ctx-") as tmp:
+            root = Path(tmp)
+            dist = root / "dist"
+            build_all(self.palette, dist)
+            real_git = shutil.which("git")
+            repo = root / "spectra"
+            deep = repo / "web" / "src" / "lib" / "color"
+            deep.mkdir(parents=True)
+            plain = root / "notes"
+            plain.mkdir()
+            locked = root / "locked"
+            locked.mkdir()
+
+            def git(*args: str) -> subprocess.CompletedProcess:
+                return subprocess.run(
+                    [real_git, "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=t@example.invalid", *args],
+                    capture_output=True,
+                )
+
+            git("init", "-q", "-b", "main")
+            (repo / "a.txt").write_text("base\n")
+            git("add", "a.txt")
+            git("commit", "-qm", "base")
+            (repo / "a.txt").write_text("stashed\n")
+            git("stash", "-q")
+            git("checkout", "-qb", "feature")
+            (repo / "a.txt").write_text("feature\n")
+            git("commit", "-qam", "feature")
+            git("checkout", "-q", "main")
+            (repo / "a.txt").write_text("main\n")
+            git("commit", "-qam", "main")
+            git("checkout", "-q", "feature")
+            self.assertNotEqual(git("rebase", "main").returncode, 0, "the rebase should stop on a conflict")
+            (repo / "new.txt").write_text("untracked\n")
+
+            # A logging shim proves the prompt starts no `git` process outside a repository.
+            shim = root / "shim"
+            shim.mkdir()
+            log = root / "git.log"
+            (shim / "git").write_text(f'#!/bin/sh\necho "$@" >> {shlex.quote(str(log))}\nexec {shlex.quote(real_git)} "$@"\n')
+            (shim / "git").chmod(0o755)
+
+            script = (
+                f". {shlex.quote(str(dist / 'bash' / 'facet-dusk.sh'))}\n"
+                "show() { cd \"$1\" && _facet_dusk_prompt; printf 'L1<%s>\\n' \"$_FACET_DUSK_L1\"; }\n"
+                f"show {shlex.quote(str(repo))}\n"
+                f"show {shlex.quote(str(deep))}\n"
+                f": > {shlex.quote(str(log))}\n"
+                f"show {shlex.quote(str(plain))}\n"
+                f"[[ -s {shlex.quote(str(log))} ]] || printf 'NOGIT\\n'\n"
+                "VIRTUAL_ENV=/opt/envs/tools/.venv\n"
+                "sleep 30 &\n"
+                f"show {shlex.quote(str(plain))}\n"
+                "kill %1\n"
+                "unset VIRTUAL_ENV\n"
+                f"chmod 555 {shlex.quote(str(locked))}\n"
+                f"show {shlex.quote(str(locked))}\n"
+            )
+            env = {k: v for k, v in os.environ.items() if "FACET_DUSK" not in k and not k.startswith(("GIT_", "SSH_"))}
+            env.update(HOME=str(root), LANG="C.UTF-8", TERM="xterm-256color", COLORTERM="truecolor",
+                       HISTFILE="/dev/null", PATH=f"{shim}:{env['PATH']}", FACET_DUSK_IDENTITY="0")
+            try:
+                raw = subprocess.check_output(
+                    ["script", "-qec", "bash --noprofile --norc -ic " + shlex.quote(script), "/dev/null"],
+                    env=env, timeout=20,
+                )
+            finally:
+                locked.chmod(0o755)
+            text = ANSI_ESCAPE_RE.sub(b"", raw).replace(b"\x01", b"").replace(b"\x02", b"").decode("utf-8", "replace")
+            lines = [line.strip() for line in re.findall(r"L1<(.*?)>", text)]
+            self.assertEqual(len(lines), 5, text)
+            at_root, in_deep, in_plain, with_env, in_locked = lines
+            # Inside Git the path starts at the repository root; a rebase names the branch it rewrites.
+            self.assertEqual(at_root, "spectra  feature rebase 1/1 !1 ?1 ≡1")
+            self.assertTrue(in_deep.startswith("spectra/…/src/lib/color  feature rebase 1/1"), in_deep)
+            self.assertEqual(in_plain, "~/notes")
+            self.assertIn("NOGIT", text)
+            self.assertEqual(with_env, "~/notes  py tools  &1")
+            if os.geteuid() != 0:
+                self.assertEqual(in_locked, "~/locked ro")
+
     def test_explicit_bat_theme_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp)
@@ -239,7 +321,7 @@ class LiveCliVerificationTests(unittest.TestCase):
             cmd = shlex.join(["bash", "--noprofile", "--rcfile", str(rc), "-i"])
             run("-f", "/dev/null", "new-session", "-d", "-c", str(root), cmd)
             try:
-                wait_for("❯")
+                wait_for("❱")
                 run("send-keys", "-l", "ls sample-")
                 run("send-keys", "Tab", "Tab")
                 wait_for("sample-beta")
@@ -251,9 +333,9 @@ class LiveCliVerificationTests(unittest.TestCase):
                 wait_for("multiline-ok")
 
                 def context_rows() -> list[int]:
-                    # The context line is the one directly above each `❯` input line.
+                    # The context line is the one directly above each `❱` input line.
                     lines = run("capture-pane", "-p").splitlines()
-                    return [i - 1 for i, line in enumerate(lines) if line.startswith("❯") and i]
+                    return [i - 1 for i, line in enumerate(lines) if line.startswith("❱") and i]
 
                 def prompt_lines() -> list[str]:
                     lines = run("capture-pane", "-p").splitlines()

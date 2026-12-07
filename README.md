@@ -1,8 +1,10 @@
 # Facet Dusk
 
-A cool dark color system for terminals and editors. Eight saturated accents (cyan, aqua, sapphire, amethyst, violet, magenta, mint and emerald) sit on a pure-black canvas, each tuned close to the sRGB chroma limit for its hue and lightness. Each color has one job: emerald marks additions and success, magenta marks deletions and errors, amethyst marks warnings and edits, cyan marks search and paths, and violet is the interface accent. Body text is a crisp, cool near-white. The palette has no orange, amber, yellow, flat gray, pastel or pure white; tests enforce the hue band, chroma floors and ceilings, and contrast targets.
+A cool dark color system for terminals and editors. Eight saturated accents (cyan, aqua, sapphire, amethyst, violet, magenta, mint and emerald) sit on a pure-black canvas, each tuned close to the sRGB chroma limit for its hue and lightness. Each color has one job: emerald marks additions and success, magenta marks deletions and errors, amethyst marks warnings and edits, cyan marks search and paths, and violet is the interface accent. Body text is a cool silver at about 12:1, comfortably readable without the glare of near-white on black, and bright tones keep their saturation instead of fading to pastel. The palette has no orange, amber, yellow, flat gray, pastel or pure white; tests enforce the hue band, chroma floors and ceilings, and contrast targets.
 
 ![The two-line prompt with bat, a Git diff, ripgrep, fastfetch, jq and a failed command, in tmux on Konsole](docs/images/terminal.png)
+
+![The IntelliJ IDEA theme with a TypeScript file in the editor and the prompt in the terminal tool window](docs/images/intellij.png)
 
 ## Try it
 
@@ -17,14 +19,21 @@ The inspector lists each ANSI slot with its role and pairs the indexed swatch wi
 
 ## The prompt
 
-The Bash prompt uses two lines: context on the first and a bold `❯` on the second, with a blank line between a command's output and the next prompt. Segments are separated by space alone, with no frame, rules or separator glyphs.
+The Bash prompt uses two lines: context on the first and a bold `❱` on the second. The mark hangs in the left margin, so the context line and the command you type share one left edge, and a blank line separates each command's output from the next prompt. Segments are separated by space alone, with no frame, rules or separator glyphs. Each segment appears only when it has something to say.
 
-- **Directory and Git:** a shortened path with the leaf in bold, then the branch with conflict, staged, modified, untracked, ahead and behind counts.
-- **Feedback:** the duration of slow commands (`2.4s`, `3m 07s`), the exit status with its signal name (`✗ 130 INT`), background jobs (`◆ 2`) and the active Python virtual environment. A failed command tints the `❯` magenta; pressing Enter on an empty line clears the failure.
+```text
+  spectra/web  feature rebase 2/5 !1 +2 ~1 ?3 ≡1  2.4s  ✗ 1
+❱ git rebase --continue
+```
+
+- **Path:** inside a Git repository the path starts at the repository root, in bold (`spectra/web`). Elsewhere it starts at `~` or `/`, with the current directory in bold. A directory you can't write to gets `ro`.
+- **Git:** the branch, or `@` and a short commit when detached. During a rebase, merge, cherry-pick, revert, bisect or `git am` it names the operation and the rebase step, and keeps showing the branch being rebased. Then conflicts (`!`), staged additions (`+`), modifications (`~`), deletions (`-`), untracked files (`?`), commits ahead (`↑`) and behind (`↓`), and stash entries (`≡`). Outside a repository the prompt starts no `git` process.
+- **Environment:** the Python virtual environment (`py tools`) or Conda environment (`conda ml`), and background jobs in shell notation (`&2`).
+- **Feedback:** the duration of slow commands (`2.4s`, `3m 07s`) and the exit status with its signal name (`✗ 130 INT`). A failed command turns the mark magenta; pressing Enter on an empty line clears the failure.
 - **Identity:** `user@host` appears only for root, over SSH or inside a container, where it matters.
 - **Shell integration:** OSC 133 marks tell Konsole where each prompt, command and output starts, for its semantic selection and prompt jumps. They also give tmux the positions its `next-prompt` and `previous-prompt` copy-mode commands use.
 
-The tmux status bar sits on the canvas without dividers. It shows a `◆` while the prefix key is held and a badge in copy or view mode, and pane borders stay quiet. Glyphs fall back to ASCII outside UTF-8 locales.
+The tmux status bar sits on the canvas with no dividers or marker glyphs. The session name changes color while the prefix key is held, a badge appears in copy or view mode, window numbers stay muted beside their names, and pane borders stay quiet. Glyphs fall back to ASCII outside UTF-8 locales.
 
 ## Install on Linux
 
@@ -40,7 +49,7 @@ The installer refuses to touch Konsole's files while Konsole runs. To update its
 
 | Integration | What changes |
 | --- | --- |
-| Konsole | Installs a named profile and colorscheme. Pass `--set-default-konsole` to select it. |
+| Konsole | Installs a named profile and colorscheme, and turns off the blue bar Konsole draws beside newly scrolled-in lines. Pass `--set-default-konsole` to select the profile. |
 | Bash and Readline | Adds marked includes for the prompt, file types, completion, grep, jq, and less/man text attributes. |
 | Git and tmux | Includes generated settings for diffs, status, pane borders, and the status bar. |
 | bat and ripgrep | Installs syntax highlighting and search colors, with indexed output when truecolor is unavailable. An explicit `BAT_THEME` takes precedence. |
@@ -57,19 +66,19 @@ Set `FACET_DUSK_DISABLE=1` before sourcing Bash to opt out. These variables adju
 | `FACET_DUSK_IDENTITY=1` or `0` | Always or never show `user@host`. |
 | `FACET_DUSK_MARKS=0` | Omit the OSC 133 marks. |
 | `FACET_DUSK_DURATION_MIN=N` | Show durations from N seconds (default 2). |
-| `FACET_DUSK_PATH_DEPTH=N` | Keep N trailing path segments (default 3). |
+| `FACET_DUSK_PATH_DEPTH=N` | Keep N trailing path segments, below the repository root inside Git (default 3). |
 
-IntelliJ IDEA 2026.3 may show a "Cannot update plugin" notice for the theme, as it does for every plugin installed from disk. Dismiss it, and don't select JetBrains Marketplace as its source: the installer updates the plugin. If Settings Sync is on, IntelliJ may sync the theme selection to your other installations.
+IntelliJ IDEA 2026.3 warns at startup about any plugin whose update source it can't identify. The installer names a local plugin repository, `~/.config/facet-dusk/jetbrains/updatePlugins.xml`, as the theme plugin's source, so the warning doesn't appear and updates still come from the installer. Facet Dusk never uses JetBrains Marketplace as the source, because anyone could publish a plugin there under the same id. The source setting stays on this machine, but if Settings Sync is on, IntelliJ may sync the theme selection to your other installations.
 
 ```bash
 python3 -B -m facet_dusk uninstall
 ```
 
-Removal clears managed includes and runtime files. It restores the previous Konsole default if Facet Dusk is still selected, and retains a profile you subsequently customized. With IntelliJ closed, it removes the theme plugin and restores the previous UI theme and editor scheme. An `--idea-scheme` edit and the Zed export remain yours.
+Removal clears managed includes and runtime files. It restores the previous Konsole default if Facet Dusk is still selected, and retains a profile you subsequently customized. With IntelliJ closed, it removes the theme plugin and its local repository and restores the previous UI theme, editor scheme and update source. An `--idea-scheme` edit and the Zed export remain yours.
 
 ## Verify and develop
 
-The exercised environment is Fedora 44 KDE, x86-64, Python 3.14 and Bash 5.3. The Python tooling uses the standard library. The full suite also exercises installed applications and requires Git, bat, jq, ripgrep, tree, tmux, fastfetch and util-linux `script`. Rendering was checked in Konsole 26.08.3 with tmux 3.8, jq 1.8.1, bat 0.26.1 and fastfetch 2.68.1, and in IntelliJ IDEA 2026.3. The Zed theme is generated and validated but was not rendered for this release.
+The exercised environment is Fedora 44 KDE, x86-64, Python 3.14 and Bash 5.3. The Python tooling uses the standard library. The full suite also exercises installed applications and requires Git, bat, jq, ripgrep, tree, tmux, fastfetch and util-linux `script`. Rendering was checked in Konsole 26.08.3 with tmux 3.8, jq 1.8.1, bat 0.26.1 and fastfetch 2.68.1, and in IntelliJ IDEA 2026.3 (interface, editor and terminal tool window). The Zed theme is generated and validated but was not rendered for this release.
 
 ```bash
 python3 -B -m facet_dusk verify

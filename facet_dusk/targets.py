@@ -354,18 +354,21 @@ def build_tmux_conf(palette: Palette) -> str:
     style = lambda fg, bg=None, extra="": (
         f'"fg={fg}' + (f",bg={bg}" if bg else "") + (f",{extra}" if extra else "") + '"'
     )
-    # Segments are separated by space, never by rules. Conditional branches escape commas as `#,`.
-    # The session marker turns into a diamond while the prefix key is armed, and the mode badge
-    # appears only in copy or view mode.
+    # Segments are separated by space, never by rules or marker glyphs. Conditional branches
+    # escape commas as `#,`. The session name changes color while the prefix key is armed, and the
+    # mode badge appears only in copy or view mode. Window indices stay muted beside their names.
     left = (
-        f"#{{?client_prefix,#[fg={c('tmux.prefix')}#,bold] ◆,#[fg={c('tmux.session_dot')}] ●}}"
-        f" #[fg={c('tmux.status_fg')}#,bold]#S#[nobold]   "
+        f"#{{?client_prefix,#[fg={c('tmux.prefix')}#,bold],#[fg={c('tmux.session')}#,bold]}}"
+        f" #S #[nobold]  "
     )
     right = (
         f"#{{?pane_in_mode,#[fg={c('tmux.mode')}#,bold]#{{s/-mode//:pane_mode}}#[nobold]   ,}}"
         f"#[fg={c('tmux.right_time')}]%H:%M   #[fg={c('tmux.right_host')}]#h "
     )
-    window = " #I #W#{?window_zoomed_flag, ↕,} "
+    index = f"#[fg={c('tmux.window_index')}]#I"
+    # `#[default]` returns to the window's own style, so activity and bell colors still apply.
+    window = f" {index}#[default] #W#{{?window_zoomed_flag, ↕,}} "
+    current = f" {index} #[fg={c('tmux.window_active_fg')}]#W#{{?window_zoomed_flag, ↕,}} "
     return f"""# {HEADER}
 # {palette.name} theme for tmux. Appearance only: no key bindings or behavior changes.
 set -g status on
@@ -380,12 +383,15 @@ set -g status-right "{right}"
 setw -g window-status-separator ""
 setw -g window-status-format "{window}"
 setw -g window-status-style {style(c('tmux.window_inactive_fg'), c('tmux.status_bg'))}
-setw -g window-status-current-format "{window}"
+setw -g window-status-current-format "{current}"
 setw -g window-status-current-style {style(c('tmux.window_active_fg'), c('tmux.window_active_bg'), 'bold')}
 setw -g window-status-activity-style {style(c('tmux.window_activity_fg'), c('tmux.status_bg'))}
 setw -g window-status-bell-style {style(c('tmux.window_bell_fg'), c('tmux.status_bg'))}
 
-set -g pane-border-lines single
+# One quiet line between panes: no half-colored active indicator. -q keeps tmux releases that
+# predate these options from reporting them.
+set -gq pane-border-lines single
+set -gq pane-border-indicators off
 set -g pane-border-style {style(c('tmux.border'))}
 set -g pane-active-border-style {style(c('tmux.border_active'))}
 set -g message-style {style(c('tmux.message_fg'), c('tmux.message_bg'))}
@@ -475,10 +481,12 @@ def build_konsole_colorscheme(palette: Palette) -> str:
 def build_konsole_profile_overrides(palette: Palette) -> str:
     return (
         f"# {HEADER}\n"
-        "# Applied onto Konsole FacetDusk.profile (non-color user preferences stay untouched).\n"
+        "# Applied onto Konsole FacetDusk.profile: colors, plus turning off the blue bar Konsole draws\n"
+        "# beside newly scrolled-in lines. Other user preferences stay untouched.\n"
         "[Appearance]\n"
         f"ColorScheme={palette.slug}\n\n"
         "[Scrolling]\n"
+        "HighlightScrolledLines=false\n"
         f"SearchLineColor={rgb_csv(palette.roles['search.current_bg'])}\n"
         "SearchLineOpacity=100\n\n"
         "[Cursor Options]\n"

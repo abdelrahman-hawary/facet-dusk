@@ -22,6 +22,9 @@ PLUGIN_ID = "facet-dusk.theme"
 PLUGIN_JAR = "facet-dusk-theme.jar"
 SCHEME_PATH = "/themes/FacetDusk.xml"
 THEME_PATH = "/themes/FacetDusk.theme.json"
+PLUGIN_VERSION = "1.0"
+SINCE_BUILD = "253"
+UPDATE_REPOSITORY = "updatePlugins.xml"
 STEPS = tuple(range(10, 170, 10))
 
 # Islands ramp name -> Facet Dusk family, matching the terminal semantics: violet is the
@@ -648,10 +651,10 @@ def build_plugin_xml(palette: Palette) -> str:
     return f"""<idea-plugin>
   <id>{PLUGIN_ID}</id>
   <name>{palette.name}</name>
-  <version>1.0</version>
+  <version>{PLUGIN_VERSION}</version>
   <vendor>{palette.name}</vendor>
   <description>Cool dark UI theme, editor scheme, terminal, and console colors generated from the {palette.name} palette.</description>
-  <idea-version since-build="253" />
+  <idea-version since-build="{SINCE_BUILD}" />
   <depends>com.intellij.modules.platform</depends>
   <extensions defaultExtensionNs="com.intellij">
     <themeProvider id="{THEME_ID}" path="{THEME_PATH}" targetUi="islands" />
@@ -713,6 +716,74 @@ def select(kind: str, value: str, existing: str | None) -> str:
     child.set(attr, value)
     ET.indent(root, space="  ")
     return ET.tostring(root, encoding="unicode") + "\n"
+
+
+# IntelliJ 2026.3 warns at startup about any plugin whose update source it cannot identify.
+# Facet Dusk names a local plugin repository, the installer's own file, as the plugin's source:
+# never JetBrains Marketplace, where anyone could publish a plugin under the same id.
+_SOURCES = ("PluginUpdateSources", "sources", "entry", "pluginId", "updateSource", "host")
+
+
+def build_update_repository(palette: Palette, jar_uri: str) -> str:
+    """A custom plugin repository listing only the installed theme plugin."""
+    return (
+        "<plugins>\n"
+        f"  <plugin id={quoteattr(PLUGIN_ID)} url={quoteattr(jar_uri)} version={quoteattr(PLUGIN_VERSION)}>\n"
+        f"    <idea-version since-build={quoteattr(SINCE_BUILD)} />\n"
+        f"    <name>{palette.name}</name>\n"
+        "  </plugin>\n"
+        "</plugins>\n"
+    )
+
+
+def _source_entry(root: ET.Element, create: bool) -> tuple[ET.Element | None, ET.Element | None]:
+    component, sources_tag, entry_tag, id_attr, _, _ = _SOURCES
+    node = root.find(f"./component[@name='{component}']")
+    if node is None and create:
+        node = ET.SubElement(root, "component", name=component)
+    sources = node.find(sources_tag) if node is not None else None
+    if sources is None and create:
+        sources = ET.SubElement(node, sources_tag)
+    if sources is None:
+        return None, None
+    entry = next((e for e in sources.findall(entry_tag) if e.get(id_attr) == PLUGIN_ID), None)
+    return sources, entry
+
+
+def update_source(text: str | None) -> str | None:
+    """The update source host recorded for the theme plugin in `pluginUpdateSources.xml`."""
+    if not text or not text.strip():
+        return None
+    _, entry = _source_entry(ET.fromstring(text), create=False)
+    node = entry.find(_SOURCES[4]) if entry is not None else None
+    return node.get(_SOURCES[5]) if node is not None else None
+
+
+def set_update_source(host: str | None, existing: str | None) -> str:
+    """Return `pluginUpdateSources.xml` text with the theme plugin's source set, or removed when
+    `host` is None, keeping every other plugin's entry."""
+    root = ET.fromstring(existing) if existing and existing.strip() else ET.Element("application")
+    sources, entry = _source_entry(root, create=host is not None)
+    if host is None:
+        if sources is not None and entry is not None:
+            sources.remove(entry)
+    else:
+        if entry is None:
+            entry = ET.SubElement(sources, _SOURCES[2], {_SOURCES[3]: PLUGIN_ID})
+        for child in list(entry):
+            entry.remove(child)
+        ET.SubElement(entry, _SOURCES[4], {_SOURCES[5]: host})
+    ET.indent(root, space="  ")
+    # IntelliJ writes this file without a final newline; keep whichever ending it has.
+    ending = "" if existing and not existing.endswith("\n") else "\n"
+    return ET.tostring(root, encoding="unicode") + ending
+
+
+def has_update_sources(text: str | None) -> bool:
+    if not text or not text.strip():
+        return False
+    sources, _ = _source_entry(ET.fromstring(text), create=False)
+    return sources is not None and len(sources) > 0
 
 
 def user_scheme_name(palette: Palette) -> str:

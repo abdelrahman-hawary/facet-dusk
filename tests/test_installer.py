@@ -159,6 +159,12 @@ class InstallerLifecycleTests(unittest.TestCase):
             (ide / "options" / "ui.lnf.xml").write_text(
                 '<application>\n  <component name="UISettings">\n'
                 '    <option name="UI_DENSITY" value="COMPACT" />\n  </component>\n</application>\n')
+            # As IntelliJ writes it: two-space indent and no final newline.
+            (ide / "options" / "pluginUpdateSources.xml").write_text(
+                '<application>\n  <component name="PluginUpdateSources">\n    <sources>\n'
+                '      <entry pluginId="Docker">\n'
+                '        <updateSource host="https://plugins.jetbrains.com/pluginManager" />\n'
+                '      </entry>\n    </sources>\n  </component>\n</application>')
             (ide / "colors" / "_@user_Islands Dark.icls").write_text(
                 '<scheme name="_@user_Islands Dark" version="142" parent_scheme="Darcula">\n'
                 '  <option name="EDITOR_FONT_NAME" value="JetBrains Mono" />\n'
@@ -175,8 +181,16 @@ class InstallerLifecycleTests(unittest.TestCase):
                 self.assertEqual(_snapshot_tree(root), snap, "reinstall must not change anything")
 
                 report = audit(self.palette, hp)
-                for key in ("jetbrains_plugin", "jetbrains_selected", "jetbrains_scheme_current", "idea_colors_current"):
+                for key in ("jetbrains_plugin", "jetbrains_selected", "jetbrains_scheme_current",
+                            "jetbrains_update_source", "idea_colors_current"):
                     self.assertTrue(report[key], key)
+                # The plugin's update source is the local repository, never Marketplace, and the
+                # repository lists the installed jar. Other plugins keep their sources.
+                sources = (ide / "options" / "pluginUpdateSources.xml").read_text()
+                repository = hp.target_dir / "jetbrains" / "updatePlugins.xml"
+                self.assertIn(f'<entry pluginId="facet-dusk.theme">\n        <updateSource host="{repository.as_uri()}" />', sources)
+                self.assertIn('<entry pluginId="Docker">', sources)
+                self.assertIn(f'url="{(plugins / "facet-dusk-theme.jar").as_uri()}"', repository.read_text())
                 scheme = (ide / "colors" / "_@user_Facet Dusk.icls").read_text()
                 self.assertIn('name="EDITOR_FONT_NAME" value="JetBrains Mono"', scheme)
                 self.assertIn('name="LINE_SPACING" value="1.2"', scheme)
@@ -191,6 +205,7 @@ class InstallerLifecycleTests(unittest.TestCase):
             self.assertFalse((ide / "options" / "laf.xml").exists())
             self.assertFalse((plugins / "facet-dusk-theme.jar").exists())
             self.assertFalse((ide / "colors" / "_@user_Facet Dusk.icls").exists())
+            self.assertFalse((hp.target_dir / "jetbrains").exists())
 
     def test_live_mode_permits_only_konsole_color_updates(self) -> None:
         with tempfile.TemporaryDirectory(prefix="facet-dusk-live-") as tmp:

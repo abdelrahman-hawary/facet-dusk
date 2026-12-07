@@ -5,6 +5,11 @@
 # JQ_COLORS, RIPGREP_CONFIG_PATH), a TTY-safe `tree` connector colorizer, and an injection-safe
 # two-line prompt with OSC 133 semantic marks. Colors come from generated `colors.sh`.
 #
+# The prompt hangs its input mark in the left margin, so the context line and the typed command
+# share one left edge. Context: user@host where it matters, the path (anchored at the repository
+# root inside Git), Git branch, operation, file and sync counts, stash, a read-only marker, the
+# Python or Conda environment, background jobs, slow-command duration, and the exit status.
+#
 # Opt-outs / overrides:
 #   FACET_DUSK_DISABLE=1        disable this file
 #   FACET_DUSK_GIT=0            omit the Git status segment
@@ -12,7 +17,7 @@
 #   FACET_DUSK_IDENTITY=auto    user@host only for root, SSH, or containers; 1 always, 0 never
 #   FACET_DUSK_MARKS=0          omit OSC 133 prompt/command marks (Konsole, tmux prompt jumps)
 #   FACET_DUSK_DURATION_MIN=2   threshold in whole seconds before showing command duration
-#   FACET_DUSK_PATH_DEPTH=3     number of trailing path segments shown before ellipsis
+#   FACET_DUSK_PATH_DEPTH=3     path segments kept before an ellipsis (below the repository root in Git)
 
 [[ $- == *i* ]] || return 0
 [[ -n ${BASH_VERSION-} ]] || return 0
@@ -60,9 +65,9 @@ fi
 declare -gA _FACET_DUSK_G
 case ${LC_ALL:-${LC_CTYPE:-${LANG-}}} in
   *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*)
-    _FACET_DUSK_G=([prompt]='❯' [cont]='·' [fail]='✗' [jobs]='◆' [ahead]='↑' [behind]='↓' [ellipsis]='…') ;;
+    _FACET_DUSK_G=([prompt]='❱' [cont]='·' [fail]='✗' [ahead]='↑' [behind]='↓' [stash]='≡' [ellipsis]='…') ;;
   *)
-    _FACET_DUSK_G=([prompt]='>' [cont]='.' [fail]='x' [jobs]='&' [ahead]='^' [behind]='v' [ellipsis]='...') ;;
+    _FACET_DUSK_G=([prompt]='>' [cont]='.' [fail]='x' [ahead]='^' [behind]='v' [stash]='=' [ellipsis]='...') ;;
 esac
 
 # Wrap SGR sequences in \001..\002 so Readline calculates display column width accurately.
@@ -75,6 +80,8 @@ _FACET_DUSK_RST=$'\001\e[0m\002'
 _FACET_DUSK_B_USER=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.user]}"$'m\002'
 _FACET_DUSK_B_ROOT=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.root]}"$'m\002'
 _FACET_DUSK_B_LEAF=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.dir_leaf]}"$'m\002'
+_FACET_DUSK_B_REPO=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.repo]}"$'m\002'
+_FACET_DUSK_B_STATE=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.git_state]}"$'m\002'
 # The input arrow is bold so it holds its weight beside the text it introduces.
 _FACET_DUSK_B_OK=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.ok]}"$'m\002'
 _FACET_DUSK_B_FAIL=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.fail]}"$'m\002'
@@ -130,11 +137,47 @@ _facet_dusk_signal() {
   esac
 }
 
+# Read the first line of a small file without starting a process.
+_facet_dusk_line() {
+  REPLY=
+  [[ -f $1 && -r $1 ]] || return 1
+  IFS= read -r REPLY <"$1" || [[ -n $REPLY ]]
+}
+
+# Find the enclosing work tree by walking up from $PWD, without starting a process. Sets
+# _FACET_DUSK_ROOT and _FACET_DUSK_GITDIR; a `.git` file (worktree or submodule) is followed.
+_facet_dusk_find_repo() {
+  local d=$PWD
+  while :; do
+    if [[ -d $d/.git ]]; then
+      _FACET_DUSK_ROOT=${d:-/} _FACET_DUSK_GITDIR=$d/.git
+      return 0
+    elif [[ -f $d/.git ]]; then
+      _facet_dusk_line "$d/.git" && [[ $REPLY == 'gitdir: '* ]] || return 1
+      REPLY=${REPLY#gitdir: }
+      [[ $REPLY == /* ]] || REPLY=$d/$REPLY
+      _FACET_DUSK_ROOT=${d:-/} _FACET_DUSK_GITDIR=$REPLY
+      return 0
+    fi
+    [[ -n $d ]] || return 1
+    d=${d%/*}
+  done
+}
+
 _facet_dusk_git() {
-  _FACET_DUSK_GIT=
+  _FACET_DUSK_GIT= _FACET_DUSK_ROOT= _FACET_DUSK_GITDIR=
   [[ ${FACET_DUSK_GIT-1} != 0 ]] || return 1
+  # Outside a work tree, skip `git` entirely unless the environment names a repository.
+  if [[ -n ${GIT_DIR-}${GIT_WORK_TREE-} ]]; then
+    :
+  elif ! _facet_dusk_find_repo; then
+    return 1
+  fi
   local out line br= oid= xy ab_a=0 ab_b=0 add=0 mod=0 del=0 unt=0 con=0
-  out=$(GIT_OPTIONAL_LOCKS=0 command git status --porcelain=v2 --branch 2>/dev/null) || return 1
+  if ! out=$(GIT_OPTIONAL_LOCKS=0 command git status --porcelain=v2 --branch 2>/dev/null); then
+    _FACET_DUSK_ROOT= _FACET_DUSK_GITDIR=
+    return 1
+  fi
   while IFS= read -r line; do
     case $line in
       '# branch.head '*) br=${line#'# branch.head '} ;;
@@ -151,9 +194,42 @@ _facet_dusk_git() {
     esac
   done <<<"$out"
   [[ -n $br ]] || return 1
-  br=${br//[[:cntrl:]]/?}
   [[ $br != '(detached)' ]] || br="@${oid:0:7}"
+
+  # An operation in progress, its step, and the branch a rebase is rewriting.
+  local g=$_FACET_DUSK_GITDIR op= step= total= stash=0 common
+  if [[ -n $g ]]; then
+    if [[ -d $g/rebase-merge ]]; then
+      op=rebase
+      _facet_dusk_line "$g/rebase-merge/msgnum" && step=$REPLY
+      _facet_dusk_line "$g/rebase-merge/end" && total=$REPLY
+      _facet_dusk_line "$g/rebase-merge/head-name" && [[ $REPLY == refs/heads/* ]] && br=${REPLY#refs/heads/}
+    elif [[ -d $g/rebase-apply ]]; then
+      if [[ -e $g/rebase-apply/applying ]]; then op=am; else op=rebase; fi
+      _facet_dusk_line "$g/rebase-apply/next" && step=$REPLY
+      _facet_dusk_line "$g/rebase-apply/last" && total=$REPLY
+      _facet_dusk_line "$g/rebase-apply/head-name" && [[ $REPLY == refs/heads/* ]] && br=${REPLY#refs/heads/}
+    elif [[ -e $g/MERGE_HEAD ]]; then op=merge
+    elif [[ -e $g/CHERRY_PICK_HEAD ]]; then op=cherry-pick
+    elif [[ -e $g/REVERT_HEAD ]]; then op=revert
+    elif [[ -e $g/BISECT_LOG ]]; then op=bisect
+    fi
+    [[ $step =~ ^[0-9]+$ && $total =~ ^[0-9]+$ ]] || step= total=
+    # Linked worktrees keep the stash in the common directory.
+    common=$g
+    if _facet_dusk_line "$g/commondir"; then
+      if [[ $REPLY == /* ]]; then common=$REPLY; else common=$g/$REPLY; fi
+    fi
+    if [[ -s $common/logs/refs/stash ]]; then
+      local -a entries
+      mapfile -t entries <"$common/logs/refs/stash"
+      stash=${#entries[@]}
+    fi
+  fi
+
+  br=${br//[[:cntrl:]]/?}
   local seg="${_FACET_DUSK_E[prompt.branch]}${br}${_FACET_DUSK_RST}"
+  if [[ -n $op ]]; then seg+=" ${_FACET_DUSK_B_STATE}${op}${step:+ $step/$total}${_FACET_DUSK_RST}"; fi
   if (( con )); then seg+=" ${_FACET_DUSK_E[prompt.git_conflict]}!${con}${_FACET_DUSK_RST}"; fi
   if (( add )); then seg+=" ${_FACET_DUSK_E[prompt.git_added]}+${add}${_FACET_DUSK_RST}"; fi
   if (( mod )); then seg+=" ${_FACET_DUSK_E[prompt.git_modified]}~${mod}${_FACET_DUSK_RST}"; fi
@@ -161,12 +237,30 @@ _facet_dusk_git() {
   if (( unt )); then seg+=" ${_FACET_DUSK_E[prompt.git_untracked]}?${unt}${_FACET_DUSK_RST}"; fi
   if (( ab_a )); then seg+=" ${_FACET_DUSK_E[prompt.git_ahead]}${_FACET_DUSK_G[ahead]}${ab_a}${_FACET_DUSK_RST}"; fi
   if (( ab_b )); then seg+=" ${_FACET_DUSK_E[prompt.git_behind]}${_FACET_DUSK_G[behind]}${ab_b}${_FACET_DUSK_RST}"; fi
+  if (( stash )); then seg+=" ${_FACET_DUSK_E[prompt.git_stash]}${_FACET_DUSK_G[stash]}${stash}${_FACET_DUSK_RST}"; fi
   _FACET_DUSK_GIT=$seg
 }
 
+# Inside a repository the path starts at its root, in bold; elsewhere it starts at ~ or /, and
+# the current directory is bold. Long paths keep the last FACET_DUSK_PATH_DEPTH segments.
 _facet_dusk_path() {
-  local p=${PWD//[[:cntrl:]]/?} depth=${FACET_DUSK_PATH_DEPTH:-3} anchor= i n start=0 out=
+  local p=${PWD//[[:cntrl:]]/?} depth=${FACET_DUSK_PATH_DEPTH:-3} root=${_FACET_DUSK_ROOT-} i n start=0 out
+  local par=${_FACET_DUSK_E[prompt.dir]} sp="${_FACET_DUSK_E[prompt.dir_sep]}/${_FACET_DUSK_RST}"
   local -a parts=()
+  # A repository at ~ or / (a dotfiles repository) keeps the ordinary form.
+  if [[ -n $root && $root != / && $root != "$HOME" && ( $PWD == "$root" || $PWD == "$root"/* ) ]]; then
+    p=${p:${#root}}
+    p=${p#/}
+    root=${root##*/}
+    out="${_FACET_DUSK_B_REPO}${root//[[:cntrl:]]/?}${_FACET_DUSK_RST}"
+    [[ -z $p ]] || IFS=/ read -ra parts <<<"$p"
+    n=${#parts[@]}
+    if (( n > depth )); then start=$(( n - depth )); out+="${sp}${par}${_FACET_DUSK_G[ellipsis]}${_FACET_DUSK_RST}"; fi
+    for (( i = start; i < n; i++ )); do out+="${sp}${par}${parts[i]}${_FACET_DUSK_RST}"; done
+    REPLY=$out
+    return
+  fi
+  local anchor
   if [[ $PWD == "$HOME" ]]; then anchor='~'; p=
   elif [[ -n $HOME && $PWD == "$HOME"/* ]]; then anchor='~'; p=${p:${#HOME}+1}
   elif [[ $p == / ]]; then anchor='/'; p=
@@ -175,7 +269,6 @@ _facet_dusk_path() {
   [[ -z $p ]] || IFS=/ read -ra parts <<<"$p"
   n=${#parts[@]}
   if (( n == 0 )); then REPLY="${_FACET_DUSK_B_LEAF}${anchor}${_FACET_DUSK_RST}"; return; fi
-  local par=${_FACET_DUSK_E[prompt.dir]} sp="${_FACET_DUSK_E[prompt.dir_sep]}/${_FACET_DUSK_RST}"
   if [[ $anchor == '~' ]]; then out="${par}~${_FACET_DUSK_RST}${sp}"; else out=$sp; fi
   if (( n > depth )); then start=$(( n - depth )); out+="${par}${_FACET_DUSK_G[ellipsis]}${_FACET_DUSK_RST}${sp}"; fi
   for (( i = start; i < n - 1; i++ )); do out+="${par}${parts[i]}${_FACET_DUSK_RST}${sp}"; done
@@ -206,27 +299,32 @@ _facet_dusk_prompt() {
   _FACET_DUSK_PROMPTS=1
 
   # Segments are separated by space alone: no rules, brackets, or frame glyphs.
-  local gap='  ' l1=
+  local gap='  ' l1= git=
   if _facet_dusk_show_identity; then
     local pu='\u' ph='\h' ub=$_FACET_DUSK_B_USER
     (( EUID != 0 )) || ub=$_FACET_DUSK_B_ROOT
     l1="${ub}${pu@P}${_FACET_DUSK_RST}${_FACET_DUSK_E[prompt.at]}@${_FACET_DUSK_E[prompt.host]}${ph@P}${_FACET_DUSK_RST}${gap}"
   fi
+  # Git runs first: it finds the repository root that anchors the path.
+  if _facet_dusk_git; then git=$_FACET_DUSK_GIT; fi
   _facet_dusk_path
   l1+=$REPLY
-  if _facet_dusk_git; then l1+="${gap}${_FACET_DUSK_GIT}"; fi
-  local env=${VIRTUAL_ENV-}
+  if [[ -d . && ! -w . ]]; then l1+=" ${_FACET_DUSK_E[prompt.readonly]}ro${_FACET_DUSK_RST}"; fi
+  [[ -z $git ]] || l1+="${gap}${git}"
+  local env=${VIRTUAL_ENV-} kind=py
   if [[ -n $env ]]; then
     env=${env%/}
     case ${env##*/} in venv|.venv|env|.env) env=${env%/*} ;; esac
     env=${env##*/}
   elif [[ -n ${CONDA_DEFAULT_ENV-} && ${CONDA_DEFAULT_ENV} != base ]]; then
-    env=$CONDA_DEFAULT_ENV
+    env=$CONDA_DEFAULT_ENV kind=conda
   fi
-  if [[ -n $env ]]; then l1+="${gap}${_FACET_DUSK_E[prompt.venv]}${env//[[:cntrl:]]/?}${_FACET_DUSK_RST}"; fi
+  if [[ -n $env ]]; then
+    l1+="${gap}${_FACET_DUSK_E[prompt.label]}${kind} ${_FACET_DUSK_E[prompt.venv]}${env//[[:cntrl:]]/?}${_FACET_DUSK_RST}"
+  fi
   local nj='\j'
   nj=${nj@P}
-  if (( nj > 0 )); then l1+="${gap}${_FACET_DUSK_E[prompt.jobs]}${_FACET_DUSK_G[jobs]} ${nj}${_FACET_DUSK_RST}"; fi
+  if (( nj > 0 )); then l1+="${gap}${_FACET_DUSK_E[prompt.jobs]}&${nj}${_FACET_DUSK_RST}"; fi
   if (( ran && dur >= FACET_DUSK_DURATION_MIN * 1000000 )); then
     _facet_dusk_fmt_dur "$dur"
     l1+="${gap}${_FACET_DUSK_E[prompt.duration]}${REPLY}${_FACET_DUSK_RST}"
@@ -237,12 +335,13 @@ _facet_dusk_prompt() {
     l1+="${gap}${_FACET_DUSK_E[prompt.exit_code]}${_FACET_DUSK_G[fail]} ${rc}${REPLY:+ $REPLY}${_FACET_DUSK_RST}"
     mark=$_FACET_DUSK_B_FAIL
   fi
-  _FACET_DUSK_L1="${_FACET_DUSK_MARK_A}${l1}"
+  # The context line is indented by the mark's width, so it lines up with the typed command.
+  _FACET_DUSK_L1="${_FACET_DUSK_MARK_A}  ${l1}"
   _FACET_DUSK_L2="${mark}${_FACET_DUSK_G[prompt]}${_FACET_DUSK_RST} ${_FACET_DUSK_MARK_B}"
   return "$rc"
 }
 
-# Continuation lines align with the first input column, under the text after `❯ `.
+# Continuation lines keep the mark column, so their text lines up with the command above.
 _FACET_DUSK_PS2="${_FACET_DUSK_MARK_A}${_FACET_DUSK_E[prompt.sep]}${_FACET_DUSK_G[cont]}${_FACET_DUSK_RST} ${_FACET_DUSK_MARK_B}"
 _FACET_DUSK_L1='\u@\h \w'
 _FACET_DUSK_L2='\$ '

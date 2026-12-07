@@ -111,7 +111,8 @@ def main(argv: list[str] | None = None) -> int:
             required = ("runtime_present", "bash_block", "inputrc_block", "tmux_block",
                         "git_include", "konsole_profile", "palette_symlink")
             # An installed JetBrains integration must be current too; an absent one is fine.
-            stale_ide = any(report[k] is False for k in ("jetbrains_scheme_current", "idea_colors_current")) or (
+            stale_ide = any(report[k] is False for k in (
+                "jetbrains_scheme_current", "jetbrains_update_source", "idea_colors_current")) or (
                 report["jetbrains_selected"] and not report["jetbrains_plugin"])
             if (report["drift"] or report["bat_theme_registered"] is False or stale_ide
                     or not all(report[k] for k in required)):

@@ -4,36 +4,36 @@
   "id": "facet-dusk",
   "families": {
     "magenta": {
-      "normal": "#F64DA6",
-      "bright": "#FB87B9"
+      "normal": "#F648A5",
+      "bright": "#FD6EB0"
     },
     "amethyst": {
-      "normal": "#DA67EC",
-      "bright": "#EB91F9"
+      "normal": "#DA5DED",
+      "bright": "#E877F9"
     },
     "violet": {
-      "normal": "#987AF7",
-      "bright": "#B19FFB"
+      "normal": "#9877FC",
+      "bright": "#A891FD"
     },
     "sapphire": {
-      "normal": "#5698F8",
-      "bright": "#88B8FA"
+      "normal": "#4F94F9",
+      "bright": "#69A9FD"
     },
     "cyan": {
-      "normal": "#35BEF7",
-      "bright": "#85D9FE"
+      "normal": "#23BBF8",
+      "bright": "#5CCDFD"
     },
     "aqua": {
-      "normal": "#2AD3D5",
-      "bright": "#48EDEC"
+      "normal": "#15CFCF",
+      "bright": "#1BE4DF"
     },
     "mint": {
-      "normal": "#39E8A5",
-      "bright": "#56FBB1"
+      "normal": "#22DEA1",
+      "bright": "#43F1AD"
     },
     "emerald": {
-      "normal": "#3ACC61",
-      "bright": "#51E66F"
+      "normal": "#29CA59",
+      "bright": "#3ADF61"
     }
   },
   "foundation": {
@@ -54,11 +54,11 @@
       "purpose": "Hover state on rows, buttons, and list items"
     },
     "selection": {
-      "hex": "#3B2A69",
+      "hex": "#342361",
       "purpose": "Violet text and item selection background"
     },
     "search": {
-      "hex": "#112D55",
+      "hex": "#0F2A52",
       "purpose": "Sapphire secondary search-match background"
     },
     "search_current": {
@@ -82,28 +82,28 @@
       "purpose": "Structural violet for focus, the active pane border, and UI component outlines"
     },
     "gutter": {
-      "hex": "#8281A9",
+      "hex": "#8282A7",
       "purpose": "Line numbers in editors and bat"
     },
     "text_disabled": {
-      "hex": "#575871",
+      "hex": "#565672",
       "purpose": "Disabled controls and invisible-whitespace markers"
     },
     "text_muted": {
-      "hex": "#8588A6",
+      "hex": "#8284A6",
       "purpose": "Comments, separators, hints (ANSI 8)"
     },
     "text_secondary": {
-      "hex": "#AEB3CC",
+      "hex": "#A0A4C3",
       "purpose": "Operators, punctuation, Git headers, inactive tmux windows"
     },
     "text_primary": {
-      "hex": "#D1D5E8",
-      "purpose": "Cool near-white body text for terminals, consoles, and editors (ANSI 7)"
+      "hex": "#BCC1DD",
+      "purpose": "Cool silver body text for terminals, consoles, and editors (ANSI 7); kept below glare on black"
     },
     "text_intense": {
-      "hex": "#EBF0FD",
-      "purpose": "Bold and selected text, active titles (ANSI 15); tinted, never pure white"
+      "hex": "#D9DFF4",
+      "purpose": "Bold and selected text, active titles (ANSI 15); the lightest tone, used sparingly"
     }
   },
   "ansi": [
@@ -195,10 +195,10 @@
     "prompt.git_added": "emerald",
     "prompt.git_modified": "amethyst",
     "prompt.git_deleted": "magenta",
-    "prompt.git_untracked": "cyan",
+    "prompt.git_untracked": "@text_secondary",
     "prompt.git_conflict": "magenta.bright",
     "prompt.git_ahead": "cyan",
-    "prompt.git_behind": "amethyst",
+    "prompt.git_behind": "cyan",
     "prompt.exit_code": "magenta",
     "files.directory": "sapphire",
     "files.writable_dir": "sapphire.bright",
@@ -265,7 +265,6 @@
     "tmux.border_active": "@text_disabled",
     "tmux.message_fg": "cyan.bright",
     "tmux.message_bg": "@surface",
-    "tmux.session_dot": "emerald.bright",
     "tmux.prefix": "amethyst.bright",
     "tmux.mode": "cyan.bright",
     "tmux.clock": "cyan.bright",
@@ -343,7 +342,14 @@
     "jq.number": "violet.bright",
     "jq.string": "mint",
     "jq.punctuation": "@text_secondary",
-    "jq.key": "sapphire.bright"
+    "jq.key": "sapphire.bright",
+    "prompt.repo": "sapphire.bright",
+    "prompt.git_state": "amethyst.bright",
+    "prompt.git_stash": "@text_muted",
+    "prompt.readonly": "amethyst",
+    "prompt.label": "@text_muted",
+    "tmux.window_index": "@text_muted",
+    "tmux.session": "violet.bright"
   },
   "jetbrains_icons": {
     "purpose": "IntelliJ's stock dark icon colors (keys) recolored to Facet Dusk (values). family.tier*w mixes the color into the canvas at weight w for dark icon fills.",
