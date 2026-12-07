@@ -45,13 +45,15 @@ class PaletteScienceTests(unittest.TestCase):
     def test_every_color_stays_cool_and_purposeful(self) -> None:
         colors = {f"{fam}.{tier}": hex_val for fam, tiers in self.palette.families.items()
                   for tier, hex_val in tiers.items()}
-        colors.update({f"@{k}": v for k, v in self.palette.foundation.items()})
+        # The canvas is pure black by design; every other neutral keeps a visible cool tint.
+        self.assertEqual(self.canvas, "#000000")
+        colors.update({f"@{k}": v for k, v in self.palette.foundation.items() if k != "canvas"})
         colors.update({f"~{k}": spec.hex for k, spec in self.palette.derived.items()})
         for name, hex_color in colors.items():
             _, chroma, hue = srgb_to_oklch(hex_color)
             self.assertFalse(WARM_BAND[0] <= hue <= WARM_BAND[1], f"{name} {hex_color} is warm (h={hue:.0f})")
             # No lifeless gray: every neutral keeps a visible cool tint.
-            self.assertGreaterEqual(chroma, 0.025, f"{name} {hex_color} reads as flat gray")
+            self.assertGreaterEqual(chroma, 0.015, f"{name} {hex_color} reads as flat gray")
             self.assertTrue(max(hex_to_rgb(hex_color)) < 255, f"{name} {hex_color} touches pure white")
 
         for fam, tiers in self.palette.families.items():
@@ -59,10 +61,13 @@ class PaletteScienceTests(unittest.TestCase):
                 lightness, chroma, _ = srgb_to_oklch(hex_color)
                 # Rich rather than washed out, luminous rather than neon.
                 self.assertGreaterEqual(chroma, 0.085 if tier == "bright" else 0.11, f"{fam}.{tier} is pastel")
-                self.assertLessEqual(chroma, 0.19, f"{fam}.{tier} is neon")
+                self.assertLessEqual(chroma, 0.23, f"{fam}.{tier} is neon")
                 self.assertLessEqual(lightness, 0.89, f"{fam}.{tier} glares")
             normal_l = srgb_to_oklch(tiers["normal"])[0]
             self.assertTrue(0.66 <= normal_l <= 0.83, f"{fam} normal tier breaks the lightness balance")
+            # Vivid, not washed out: each normal tier sits near the sRGB chroma limit for its
+            # lightness and hue, so the accents read saturated on black.
+            self.assertGreaterEqual(srgb_to_oklch(tiers["normal"])[1], 0.12, f"{fam} normal tier is muted")
 
         refs = [*self.palette.role_refs.values(), *self.palette.ansi_refs]
         refs += [ref for ref in UI_REFS.values() if ref] + [ref for spec in STATUS_REFS.values() for ref in spec]
@@ -86,11 +91,12 @@ class PaletteScienceTests(unittest.TestCase):
     def test_neutral_ansi_slots_keep_a_chromatic_text_hierarchy(self) -> None:
         for slot in (7, 8, 15):
             _, chroma, hue = srgb_to_oklch(self.palette.ansi[slot])
-            self.assertGreaterEqual(chroma, 0.04)
+            # Crisp cool neutrals: tinted enough to avoid flat gray, too low to read as pastel.
+            self.assertTrue(0.015 <= chroma <= 0.06, f"ANSI {slot} chroma {chroma:.3f}")
             self.assertTrue(265 <= hue <= 290)
         lightness = [srgb_to_oklch(self.palette.ansi[s])[0] for s in (8, 7, 15)]
         self.assertEqual(lightness, sorted(lightness))
-        self.assertLessEqual(wcag_contrast(self.palette.ansi[15], self.canvas), 15.0)
+        self.assertLessEqual(wcag_contrast(self.palette.ansi[15], self.canvas), 19.0)
 
     def test_wcag_contrast_tiers(self) -> None:
         for idx, color in enumerate(self.palette.ansi):
@@ -108,10 +114,8 @@ class PaletteScienceTests(unittest.TestCase):
         found = self.palette.foundation
         self.assertGreaterEqual(wcag_contrast(found["gutter"], found["surface"]), 4.5)
         self.assertGreaterEqual(wcag_contrast(found["frame"], self.canvas), 3.0, "UI component contrast")
-        _, c_primary, _ = srgb_to_oklch(found["text_primary"])
-        self.assertGreaterEqual(c_primary, 0.05, "text_primary must remain visibly chromatic, not gray")
-        # Long-session comfort: crisp body text without maximal glare.
-        self.assertTrue(9.5 <= wcag_contrast(found["text_primary"], self.canvas) <= 13.0)
+        # Long-session comfort on black: crisp body text that stops short of full white.
+        self.assertTrue(12.0 <= wcag_contrast(found["text_primary"], self.canvas) <= 15.5)
         self.assertGreaterEqual(wcag_contrast(found["text_primary"], found["selection"]), 7.0)
         self.assertGreaterEqual(wcag_contrast(found["text_secondary"], self.canvas), 7.0)
         self.assertGreaterEqual(wcag_contrast(found["text_muted"], self.canvas), 4.8)

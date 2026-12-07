@@ -8,7 +8,6 @@
 # Opt-outs / overrides:
 #   FACET_DUSK_DISABLE=1        disable this file
 #   FACET_DUSK_GIT=0            omit the Git status segment
-#   FACET_DUSK_FRAME=0          omit the ╭─ / ╰─ prompt frame
 #   FACET_DUSK_SPACING=0        omit the blank line between a command's output and the next prompt
 #   FACET_DUSK_IDENTITY=auto    user@host only for root, SSH, or containers; 1 always, 0 never
 #   FACET_DUSK_MARKS=0          omit OSC 133 prompt/command marks (Konsole, tmux prompt jumps)
@@ -54,18 +53,16 @@ if [[ -r $_facet_dusk_root/ripgrep/$FACET_DUSK_RG_CONFIG ]]; then
       export RIPGREP_CONFIG_PATH=$_facet_dusk_root/ripgrep/$FACET_DUSK_RG_CONFIG ;;
   esac
 fi
-# The prompt shows the active virtualenv itself; keep `activate` from prefixing the frame.
+# The prompt shows the active virtualenv itself; keep `activate` from prefixing it.
 [[ -n ${VIRTUAL_ENV_DISABLE_PROMPT+set} ]] || export VIRTUAL_ENV_DISABLE_PROMPT=1
 
 # ---------------------------------------------------------------- glyphs
 declare -gA _FACET_DUSK_G
 case ${LC_ALL:-${LC_CTYPE:-${LANG-}}} in
   *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*)
-    _FACET_DUSK_G=([sep]='·' [prompt]='❯' [cont]='·' [fail]='✗' [jobs]='◆' [ahead]='↑' [behind]='↓'
-                   [ellipsis]='…' [top]='╭─' [bottom]='╰─') ;;
+    _FACET_DUSK_G=([prompt]='❯' [cont]='·' [fail]='✗' [jobs]='◆' [ahead]='↑' [behind]='↓' [ellipsis]='…') ;;
   *)
-    _FACET_DUSK_G=([sep]='-' [prompt]='>' [cont]='.' [fail]='x' [jobs]='&' [ahead]='^' [behind]='v'
-                   [ellipsis]='...' [top]=',-' [bottom]='`-') ;;
+    _FACET_DUSK_G=([prompt]='>' [cont]='.' [fail]='x' [jobs]='&' [ahead]='^' [behind]='v' [ellipsis]='...') ;;
 esac
 
 # Wrap SGR sequences in \001..\002 so Readline calculates display column width accurately.
@@ -78,6 +75,9 @@ _FACET_DUSK_RST=$'\001\e[0m\002'
 _FACET_DUSK_B_USER=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.user]}"$'m\002'
 _FACET_DUSK_B_ROOT=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.root]}"$'m\002'
 _FACET_DUSK_B_LEAF=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.dir_leaf]}"$'m\002'
+# The input arrow is bold so it holds its weight beside the text it introduces.
+_FACET_DUSK_B_OK=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.ok]}"$'m\002'
+_FACET_DUSK_B_FAIL=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.fail]}"$'m\002'
 
 # OSC 133 semantic marks: A prompt start, B input start, C output start, D;status command end.
 # Konsole uses them for prompt navigation and click-to-move; tmux for next-prompt/previous-prompt.
@@ -205,20 +205,16 @@ _facet_dusk_prompt() {
   fi
   _FACET_DUSK_PROMPTS=1
 
-  local sep="${_FACET_DUSK_E[prompt.sep]} ${_FACET_DUSK_G[sep]} ${_FACET_DUSK_RST}"
-  local fr_top= fr_bot= l1=
-  if [[ ${FACET_DUSK_FRAME-1} != 0 ]]; then
-    fr_top="${_FACET_DUSK_E[prompt.frame]}${_FACET_DUSK_G[top]}${_FACET_DUSK_RST} "
-    fr_bot="${_FACET_DUSK_E[prompt.frame]}${_FACET_DUSK_G[bottom]}${_FACET_DUSK_RST}"
-  fi
+  # Segments are separated by space alone: no rules, brackets, or frame glyphs.
+  local gap='  ' l1=
   if _facet_dusk_show_identity; then
     local pu='\u' ph='\h' ub=$_FACET_DUSK_B_USER
     (( EUID != 0 )) || ub=$_FACET_DUSK_B_ROOT
-    l1="${ub}${pu@P}${_FACET_DUSK_RST}${_FACET_DUSK_E[prompt.at]}@${_FACET_DUSK_E[prompt.host]}${ph@P}${_FACET_DUSK_RST}${sep}"
+    l1="${ub}${pu@P}${_FACET_DUSK_RST}${_FACET_DUSK_E[prompt.at]}@${_FACET_DUSK_E[prompt.host]}${ph@P}${_FACET_DUSK_RST}${gap}"
   fi
   _facet_dusk_path
   l1+=$REPLY
-  if _facet_dusk_git; then l1+="${sep}${_FACET_DUSK_GIT}"; fi
+  if _facet_dusk_git; then l1+="${gap}${_FACET_DUSK_GIT}"; fi
   local env=${VIRTUAL_ENV-}
   if [[ -n $env ]]; then
     env=${env%/}
@@ -227,29 +223,27 @@ _facet_dusk_prompt() {
   elif [[ -n ${CONDA_DEFAULT_ENV-} && ${CONDA_DEFAULT_ENV} != base ]]; then
     env=$CONDA_DEFAULT_ENV
   fi
-  if [[ -n $env ]]; then l1+="${sep}${_FACET_DUSK_E[prompt.venv]}${env//[[:cntrl:]]/?}${_FACET_DUSK_RST}"; fi
+  if [[ -n $env ]]; then l1+="${gap}${_FACET_DUSK_E[prompt.venv]}${env//[[:cntrl:]]/?}${_FACET_DUSK_RST}"; fi
   local nj='\j'
   nj=${nj@P}
-  if (( nj > 0 )); then l1+="${sep}${_FACET_DUSK_E[prompt.jobs]}${_FACET_DUSK_G[jobs]} ${nj}${_FACET_DUSK_RST}"; fi
+  if (( nj > 0 )); then l1+="${gap}${_FACET_DUSK_E[prompt.jobs]}${_FACET_DUSK_G[jobs]} ${nj}${_FACET_DUSK_RST}"; fi
   if (( ran && dur >= FACET_DUSK_DURATION_MIN * 1000000 )); then
     _facet_dusk_fmt_dur "$dur"
-    l1+="${sep}${_FACET_DUSK_E[prompt.duration]}${REPLY}${_FACET_DUSK_RST}"
+    l1+="${gap}${_FACET_DUSK_E[prompt.duration]}${REPLY}${_FACET_DUSK_RST}"
   fi
-  local mark=${_FACET_DUSK_E[prompt.ok]}
+  local mark=$_FACET_DUSK_B_OK
   if (( ran && rc != 0 )); then
     _facet_dusk_signal "$rc"
-    l1+="${sep}${_FACET_DUSK_E[prompt.exit_code]}${_FACET_DUSK_G[fail]} ${rc}${REPLY:+ $REPLY}${_FACET_DUSK_RST}"
-    mark=${_FACET_DUSK_E[prompt.fail]}
+    l1+="${gap}${_FACET_DUSK_E[prompt.exit_code]}${_FACET_DUSK_G[fail]} ${rc}${REPLY:+ $REPLY}${_FACET_DUSK_RST}"
+    mark=$_FACET_DUSK_B_FAIL
   fi
-  _FACET_DUSK_L1="${_FACET_DUSK_MARK_A}${fr_top}${l1}"
-  _FACET_DUSK_L2="${fr_bot}${mark}${_FACET_DUSK_G[prompt]}${_FACET_DUSK_RST} ${_FACET_DUSK_MARK_B}"
+  _FACET_DUSK_L1="${_FACET_DUSK_MARK_A}${l1}"
+  _FACET_DUSK_L2="${mark}${_FACET_DUSK_G[prompt]}${_FACET_DUSK_RST} ${_FACET_DUSK_MARK_B}"
   return "$rc"
 }
 
-# Continuation lines align with the first input column.
-if [[ ${FACET_DUSK_FRAME-1} != 0 ]]; then _facet_dusk_k='  '; else _facet_dusk_k=; fi
-_FACET_DUSK_PS2="${_FACET_DUSK_MARK_A}${_facet_dusk_k}${_FACET_DUSK_E[prompt.sep]}${_FACET_DUSK_G[cont]}${_FACET_DUSK_RST} ${_FACET_DUSK_MARK_B}"
-unset _facet_dusk_k
+# Continuation lines align with the first input column, under the text after `❯ `.
+_FACET_DUSK_PS2="${_FACET_DUSK_MARK_A}${_FACET_DUSK_E[prompt.sep]}${_FACET_DUSK_G[cont]}${_FACET_DUSK_RST} ${_FACET_DUSK_MARK_B}"
 _FACET_DUSK_L1='\u@\h \w'
 _FACET_DUSK_L2='\$ '
 _FACET_DUSK_PROMPTS=0

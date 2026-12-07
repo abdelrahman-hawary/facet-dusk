@@ -1,6 +1,6 @@
 # Facet Dusk
 
-A cool dark color system for terminals and editors. Eight accents (cyan, aqua, sapphire, amethyst, violet, magenta, mint and emerald) sit at matched perceptual lightness on an indigo canvas. Each color has one job: emerald marks additions and success, magenta marks deletions and errors, amethyst marks warnings and edits, cyan marks search and paths, and violet is the interface accent. Body text is a tinted periwinkle, not white. The palette has no orange, amber, yellow, flat gray or pure white; tests enforce the hue band, chroma floor and contrast targets.
+A cool dark color system for terminals and editors. Eight saturated accents (cyan, aqua, sapphire, amethyst, violet, magenta, mint and emerald) sit on a pure-black canvas, each tuned close to the sRGB chroma limit for its hue and lightness. Each color has one job: emerald marks additions and success, magenta marks deletions and errors, amethyst marks warnings and edits, cyan marks search and paths, and violet is the interface accent. Body text is a crisp, cool near-white. The palette has no orange, amber, yellow, flat gray, pastel or pure white; tests enforce the hue band, chroma floors and ceilings, and contrast targets.
 
 ![The two-line prompt with bat, a Git diff, ripgrep, fastfetch, jq and a failed command, in tmux on Konsole](docs/images/terminal.png)
 
@@ -17,14 +17,14 @@ The inspector lists each ANSI slot with its role and pairs the indexed swatch wi
 
 ## The prompt
 
-The Bash prompt uses two lines: context on the first, input on the second, with a blank line between a command's output and the next prompt.
+The Bash prompt uses two lines: context on the first and a bold `❯` on the second, with a blank line between a command's output and the next prompt. Segments are separated by space alone, with no frame, rules or separator glyphs.
 
 - **Directory and Git:** a shortened path with the leaf in bold, then the branch with conflict, staged, modified, untracked, ahead and behind counts.
 - **Feedback:** the duration of slow commands (`2.4s`, `3m 07s`), the exit status with its signal name (`✗ 130 INT`), background jobs (`◆ 2`) and the active Python virtual environment. A failed command tints the `❯` magenta; pressing Enter on an empty line clears the failure.
 - **Identity:** `user@host` appears only for root, over SSH or inside a container, where it matters.
 - **Shell integration:** OSC 133 marks tell Konsole where each prompt, command and output starts, for its semantic selection and prompt jumps. They also give tmux the positions its `next-prompt` and `previous-prompt` copy-mode commands use.
 
-The tmux status bar shows a `◆` while the prefix key is held and a badge in copy or view mode. Glyphs fall back to ASCII outside UTF-8 locales.
+The tmux status bar sits on the canvas without dividers. It shows a `◆` while the prefix key is held and a badge in copy or view mode, and pane borders stay quiet. Glyphs fall back to ASCII outside UTF-8 locales.
 
 ## Install on Linux
 
@@ -53,7 +53,6 @@ Set `FACET_DUSK_DISABLE=1` before sourcing Bash to opt out. These variables adju
 | Variable | Effect |
 | --- | --- |
 | `FACET_DUSK_GIT=0` | Omit the Git segment. |
-| `FACET_DUSK_FRAME=0` | Remove the `╭─` / `╰─` frame. |
 | `FACET_DUSK_SPACING=0` | Remove the blank line before each prompt. |
 | `FACET_DUSK_IDENTITY=1` or `0` | Always or never show `user@host`. |
 | `FACET_DUSK_MARKS=0` | Omit the OSC 133 marks. |

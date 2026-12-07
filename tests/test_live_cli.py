@@ -241,13 +241,22 @@ class LiveCliVerificationTests(unittest.TestCase):
                 run("send-keys", "Enter")
                 wait_for("multiline-ok")
 
-                def prompt_lines() -> list[str]:
-                    return [line for line in run("capture-pane", "-p").splitlines() if "╭─" in line]
+                def context_rows() -> list[int]:
+                    # The context line is the one directly above each `❯` input line.
+                    lines = run("capture-pane", "-p").splitlines()
+                    return [i - 1 for i, line in enumerate(lines) if line.startswith("❯") and i]
 
-                # Local prompts omit user@host; a blank line separates output from the next prompt.
+                def prompt_lines() -> list[str]:
+                    lines = run("capture-pane", "-p").splitlines()
+                    return [lines[i] for i in context_rows()]
+
+                # Local prompts omit user@host and draw no frame, rules, or separator glyphs.
                 self.assertNotIn("@", prompt_lines()[-1])
+                for glyph in ("╭", "╰", "│", "·"):
+                    self.assertNotIn(glyph, prompt_lines()[-1])
+                # A blank line separates output from the next prompt.
                 lines = run("capture-pane", "-p").splitlines()
-                last_top = max(i for i, line in enumerate(lines) if "╭─" in line)
+                last_top = context_rows()[-1]
                 self.assertEqual(lines[last_top - 1].strip(), "")
                 self.assertEqual(lines[last_top - 2].strip(), "multiline-ok")
 
@@ -269,7 +278,6 @@ class LiveCliVerificationTests(unittest.TestCase):
                     if "@" in top:
                         break
                     time.sleep(0.05)
-                self.assertIn("╭─", top)
                 self.assertIn("@", top)
             finally:
                 subprocess.run(tmux + ["kill-server"], capture_output=True)

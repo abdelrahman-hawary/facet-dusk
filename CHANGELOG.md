@@ -6,16 +6,16 @@ Facet Dusk versions follow `YYYY.MM.N`. The build number counts official release
 
 ### Palette
 
-- Rebuilt the palette as eight cool accents: cyan, aqua, sapphire, amethyst, violet, magenta, mint and emerald. Normal tiers share a narrow OKLCH lightness band, and each bright tier steps up evenly.
-- Replaced the neutral grays with indigo-tinted surfaces and periwinkle text. Body text measures about 11.5:1 on the canvas, and text on the selection measures about 7.4:1.
+- Rebuilt the palette as eight saturated cool accents: cyan, aqua, sapphire, amethyst, violet, magenta, mint and emerald. Each normal tier sits close to the sRGB chroma limit for its hue and lightness, and each bright tier steps up in lightness without fading to pastel.
+- Moved the canvas to pure black, with subtly cool surfaces and a crisp near-white text ramp. Body text measures about 14.4:1 on the canvas, and text on the selection measures about 8.4:1.
 - Gave every color one meaning across all integrations. Emerald marks success and additions, magenta errors and deletions, amethyst warnings and edits, cyan search, paths and the cursor, and violet the interface accent.
-- Added tests for the cool-hue band, chroma floors and ceilings, perceptual separation, and every token having a consumer.
+- Added tests for the cool-hue band, chroma floors and ceilings, a pure-black canvas, perceptual separation, and every token having a consumer.
 
 ### Terminal
 
-- Redesigned the Bash prompt: a blank line between commands, exit codes with signal names, command duration, background jobs, the virtual environment, Git conflict counts, and `user@host` only where it matters.
+- Redesigned the Bash prompt: a context line separated by space alone, a bold `❯` that turns magenta after a failure, a blank line between commands, exit codes with signal names, command duration, background jobs, the virtual environment, Git conflict counts, and `user@host` only where it matters. The frame and `FACET_DUSK_FRAME` are gone.
 - Added OSC 133 semantic marks for Konsole's shell integration and tmux prompt navigation.
-- Added a tmux prefix indicator, a copy/view mode badge, a zoom marker, and themed popups and menus.
+- Removed the tmux status-bar dividers and quieted pane borders. Added a prefix indicator, a copy/view mode badge, a zoom marker, and themed popups and menus.
 - Added role labels to the `facet-dusk-palette` inspector, aligned fastfetch keys, and gave regex escapes their own syntax color in bat.
 
 ### Integrations

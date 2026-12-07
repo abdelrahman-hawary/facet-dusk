@@ -4,105 +4,105 @@
   "id": "facet-dusk",
   "families": {
     "magenta": {
-      "normal": "#ED5C9E",
-      "bright": "#F88DB9"
+      "normal": "#F64DA6",
+      "bright": "#FB87B9"
     },
     "amethyst": {
-      "normal": "#D57EE9",
-      "bright": "#E9A2F9"
+      "normal": "#DA67EC",
+      "bright": "#EB91F9"
     },
     "violet": {
-      "normal": "#9D84F5",
-      "bright": "#B9AAF8"
+      "normal": "#987AF7",
+      "bright": "#B19FFB"
     },
     "sapphire": {
-      "normal": "#5AA1F6",
-      "bright": "#8FBEF8"
+      "normal": "#5698F8",
+      "bright": "#88B8FA"
     },
     "cyan": {
-      "normal": "#5BCBF8",
-      "bright": "#88DBFD"
+      "normal": "#35BEF7",
+      "bright": "#85D9FE"
     },
     "aqua": {
-      "normal": "#38C3BC",
-      "bright": "#56E2DA"
+      "normal": "#2AD3D5",
+      "bright": "#48EDEC"
     },
     "mint": {
-      "normal": "#57DCAE",
-      "bright": "#7CF2C6"
+      "normal": "#39E8A5",
+      "bright": "#56FBB1"
     },
     "emerald": {
-      "normal": "#41C36A",
-      "bright": "#66DE86"
+      "normal": "#3ACC61",
+      "bright": "#51E66F"
     }
   },
   "foundation": {
     "canvas": {
-      "hex": "#0E0D1C",
-      "purpose": "Deep indigo-violet terminal and editor background, lifted off black to curb halation"
+      "hex": "#000000",
+      "purpose": "Pure-black terminal and editor background"
     },
     "surface_dim": {
-      "hex": "#141326",
-      "purpose": "Chrome, tmux status bar, secondary panels"
+      "hex": "#0D0D19",
+      "purpose": "Chrome and secondary panels"
     },
     "surface": {
-      "hex": "#1C1A31",
-      "purpose": "Elevated overlays, active line, active tmux window"
+      "hex": "#161525",
+      "purpose": "Elevated overlays, active line, the active tmux window"
     },
     "surface_hover": {
-      "hex": "#24213F",
+      "hex": "#1F1E32",
       "purpose": "Hover state on rows, buttons, and list items"
     },
     "selection": {
-      "hex": "#392C60",
-      "purpose": "Amethyst-indigo text and item selection background"
+      "hex": "#3B2A69",
+      "purpose": "Violet text and item selection background"
     },
     "search": {
-      "hex": "#192F4F",
+      "hex": "#112D55",
       "purpose": "Sapphire secondary search-match background"
     },
     "search_current": {
-      "hex": "#0A4C5B",
+      "hex": "#0D515C",
       "purpose": "Deep cyan band for the active match in grep, ripgrep, less, and editors"
     },
     "text_match": {
-      "hex": "#A4EEFA",
+      "hex": "#B4F3FD",
       "purpose": "Glacial cyan text on the active search band"
     },
     "border_subtle": {
-      "hex": "#23213A",
+      "hex": "#1C1C2C",
       "purpose": "Indent guides, wrap guides, quiet hairlines"
     },
     "border": {
-      "hex": "#322E50",
-      "purpose": "Pane and panel dividers; ANSI 0 so black backgrounds read as a raised panel"
+      "hex": "#2C2B42",
+      "purpose": "Quiet pane and panel dividers; ANSI 0 so black backgrounds read as a raised panel"
     },
     "frame": {
-      "hex": "#6A54A4",
-      "purpose": "Structural violet for the prompt frame, tree connectors, and inactive pane borders"
+      "hex": "#6D54B7",
+      "purpose": "Structural violet for focus, the active pane border, and UI component outlines"
     },
     "gutter": {
-      "hex": "#7F83BC",
+      "hex": "#8281A9",
       "purpose": "Line numbers in editors and bat"
     },
     "text_disabled": {
-      "hex": "#575782",
+      "hex": "#575871",
       "purpose": "Disabled controls and invisible-whitespace markers"
     },
     "text_muted": {
-      "hex": "#858AC2",
+      "hex": "#8588A6",
       "purpose": "Comments, separators, hints (ANSI 8)"
     },
     "text_secondary": {
-      "hex": "#9CABE1",
+      "hex": "#AEB3CC",
       "purpose": "Operators, punctuation, Git headers, inactive tmux windows"
     },
     "text_primary": {
-      "hex": "#BBC7F0",
-      "purpose": "Periwinkle body text for terminals, consoles, and editors (ANSI 7)"
+      "hex": "#D1D5E8",
+      "purpose": "Cool near-white body text for terminals, consoles, and editors (ANSI 7)"
     },
     "text_intense": {
-      "hex": "#D3DDFD",
+      "hex": "#EBF0FD",
       "purpose": "Bold and selected text, active titles (ANSI 15); tinted, never pure white"
     }
   },
@@ -178,7 +178,6 @@
     }
   },
   "roles": {
-    "prompt.frame": "@frame",
     "prompt.user": "emerald",
     "prompt.root": "magenta",
     "prompt.at": "@text_muted",
@@ -188,9 +187,9 @@
     "prompt.dir_leaf": "sapphire.bright",
     "prompt.dir_sep": "@text_muted",
     "prompt.branch": "violet",
-    "prompt.ok": "emerald",
+    "prompt.ok": "violet.bright",
     "prompt.fail": "magenta",
-    "prompt.duration": "@text_secondary",
+    "prompt.duration": "@text_muted",
     "prompt.jobs": "violet",
     "prompt.venv": "mint",
     "prompt.git_added": "emerald",
@@ -211,7 +210,7 @@
     "files.broken": "magenta",
     "files.regular": "@text_primary",
     "files.log": "aqua",
-    "files.connector": "@frame",
+    "files.connector": "@text_disabled",
     "files.special": "violet.bright",
     "files.alert_bg": "~diff_del_bg",
     "files.alert_fg": "magenta.bright",
@@ -255,15 +254,15 @@
     "git.hint": "@text_muted",
     "git.tag": "amethyst",
     "git.head": "cyan.bright",
-    "tmux.status_bg": "@surface_dim",
+    "tmux.status_bg": "@canvas",
     "tmux.status_fg": "@text_primary",
     "tmux.window_inactive_fg": "@text_secondary",
     "tmux.window_active_fg": "cyan.bright",
     "tmux.window_active_bg": "@surface",
     "tmux.window_activity_fg": "amethyst.bright",
     "tmux.window_bell_fg": "magenta.bright",
-    "tmux.border": "@frame",
-    "tmux.border_active": "violet.bright",
+    "tmux.border": "@border",
+    "tmux.border_active": "@text_disabled",
     "tmux.message_fg": "cyan.bright",
     "tmux.message_bg": "@surface",
     "tmux.session_dot": "emerald.bright",
@@ -345,7 +344,7 @@
     "jq.string": "mint",
     "jq.punctuation": "@text_secondary",
     "jq.key": "sapphire.bright"
-    },
+  },
   "jetbrains_icons": {
     "purpose": "IntelliJ's stock dark icon colors (keys) recolored to Facet Dusk (values). family.tier*w mixes the color into the canvas at weight w for dark icon fills.",
     "map": {

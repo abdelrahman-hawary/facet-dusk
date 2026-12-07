@@ -354,16 +354,16 @@ def build_tmux_conf(palette: Palette) -> str:
     style = lambda fg, bg=None, extra="": (
         f'"fg={fg}' + (f",bg={bg}" if bg else "") + (f",{extra}" if extra else "") + '"'
     )
-    sep = f"#[fg={c('prompt.sep')}]│"
-    # Conditional branches escape commas as `#,`. The session marker turns into a diamond while
-    # the prefix key is armed, and the mode badge appears only in copy or view mode.
+    # Segments are separated by space, never by rules. Conditional branches escape commas as `#,`.
+    # The session marker turns into a diamond while the prefix key is armed, and the mode badge
+    # appears only in copy or view mode.
     left = (
         f"#{{?client_prefix,#[fg={c('tmux.prefix')}#,bold] ◆,#[fg={c('tmux.session_dot')}] ●}}"
-        f" #[fg={c('tmux.status_fg')}#,bold]#S#[nobold] {sep} "
+        f" #[fg={c('tmux.status_fg')}#,bold]#S#[nobold]   "
     )
     right = (
-        f"#{{?pane_in_mode,#[fg={c('tmux.mode')}#,bold]#{{s/-mode//:pane_mode}}#[nobold] {sep} ,}}"
-        f"#[fg={c('tmux.right_time')}]%H:%M {sep} #[fg={c('tmux.right_host')}]#h "
+        f"#{{?pane_in_mode,#[fg={c('tmux.mode')}#,bold]#{{s/-mode//:pane_mode}}#[nobold]   ,}}"
+        f"#[fg={c('tmux.right_time')}]%H:%M   #[fg={c('tmux.right_host')}]#h "
     )
     window = " #I #W#{?window_zoomed_flag, ↕,} "
     return f"""# {HEADER}
@@ -385,6 +385,7 @@ setw -g window-status-current-style {style(c('tmux.window_active_fg'), c('tmux.w
 setw -g window-status-activity-style {style(c('tmux.window_activity_fg'), c('tmux.status_bg'))}
 setw -g window-status-bell-style {style(c('tmux.window_bell_fg'), c('tmux.status_bg'))}
 
+set -g pane-border-lines single
 set -g pane-border-style {style(c('tmux.border'))}
 set -g pane-active-border-style {style(c('tmux.border_active'))}
 set -g message-style {style(c('tmux.message_fg'), c('tmux.message_bg'))}
