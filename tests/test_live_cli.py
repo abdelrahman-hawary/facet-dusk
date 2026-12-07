@@ -215,7 +215,16 @@ class LiveCliVerificationTests(unittest.TestCase):
             (root / "sample-alpha").touch()
             (root / "sample-beta").touch()
             tmux = ["tmux", "-S", str(root / "rl.sock")]
-            env = dict(os.environ, HISTFILE="/dev/null", COLORTERM="truecolor")
+            env = {
+                k: v
+                for k, v in os.environ.items()
+                if "FACET_DUSK" not in k and k not in ("SSH_CONNECTION", "SSH_TTY")
+            }
+            env.update(HISTFILE="/dev/null", COLORTERM="truecolor")
+            # Mirrors _facet_dusk_show_identity: root and containers always show user@host.
+            identity_by_default = (
+                os.geteuid() == 0 or Path("/run/.containerenv").exists() or Path("/.dockerenv").exists()
+            )
 
             def run(*args: str) -> str:
                 return subprocess.check_output(tmux + list(args), text=True, env=env, timeout=5)
@@ -250,8 +259,12 @@ class LiveCliVerificationTests(unittest.TestCase):
                     lines = run("capture-pane", "-p").splitlines()
                     return [lines[i] for i in context_rows()]
 
-                # Local prompts omit user@host and draw no frame, rules, or separator glyphs.
-                self.assertNotIn("@", prompt_lines()[-1])
+                # Local non-root prompts omit user@host. No prompt draws a frame, rules, or
+                # separator glyphs.
+                if identity_by_default:
+                    self.assertIn("@", prompt_lines()[-1])
+                else:
+                    self.assertNotIn("@", prompt_lines()[-1])
                 for glyph in ("╭", "╰", "│", "·"):
                     self.assertNotIn(glyph, prompt_lines()[-1])
                 # A blank line separates output from the next prompt.
