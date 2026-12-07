@@ -178,7 +178,8 @@ class LiveCliVerificationTests(unittest.TestCase):
             )
             env = {k: v for k, v in os.environ.items() if "FACET_DUSK" not in k and not k.startswith(("GIT_", "SSH_"))}
             env.update(HOME=str(root), LANG="C.UTF-8", TERM="xterm-256color", COLORTERM="truecolor",
-                       HISTFILE="/dev/null", PATH=f"{shim}:{env['PATH']}", FACET_DUSK_IDENTITY="0")
+                       HISTFILE="/dev/null", PATH=f"{shim}:{env['PATH']}", FACET_DUSK_IDENTITY="0",
+                       FACET_DUSK_GLYPHS="square")
             try:
                 raw = subprocess.check_output(
                     ["script", "-qec", "bash --noprofile --norc -ic " + shlex.quote(script), "/dev/null"],
@@ -190,14 +191,60 @@ class LiveCliVerificationTests(unittest.TestCase):
             lines = [line.strip() for line in re.findall(r"L1<(.*?)>", text)]
             self.assertEqual(len(lines), 5, text)
             at_root, in_deep, in_plain, with_env, in_locked = lines
-            # Inside Git the path starts at the repository root; a rebase names the branch it rewrites.
-            self.assertEqual(at_root, "spectra  feature rebase 1/1 !1 ?1 ≡1")
-            self.assertTrue(in_deep.startswith("spectra/…/src/lib/color  feature rebase 1/1"), in_deep)
-            self.assertEqual(in_plain, "~/notes")
+            # The connector and location mark open the line; segments stand one cell apart. Inside
+            # Git the path starts at the repository root; a rebase names the branch it rewrites.
+            self.assertEqual(at_root, "┌─ ◈ spectra   feature rebase 1/1 !1 ?1 ≡1")
+            self.assertTrue(in_deep.startswith("┌─ ◈ spectra/…/src/lib/color   feature rebase 1/1"), in_deep)
+            self.assertEqual(in_plain, "┌─ ◈ ~/notes")
             self.assertIn("NOGIT", text)
-            self.assertEqual(with_env, "~/notes  py tools  &1")
+            self.assertEqual(with_env, "┌─ ◈ ~/notes   py tools  &1")
             if os.geteuid() != 0:
-                self.assertEqual(in_locked, "~/locked ro")
+                self.assertEqual(in_locked, "┌─ ◈ ~/locked ro")
+
+    def test_prompt_glyph_tiers_share_one_layout(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="facet-dusk-tiers-") as tmp:
+            root = Path(tmp)
+            dist = root / "dist"
+            build_all(self.palette, dist)
+            (root / "notes").mkdir()
+            script = (
+                f". {shlex.quote(str(dist / 'bash' / 'facet-dusk.sh'))}\n"
+                "cd notes; _facet_dusk_prompt\n"
+                "printf 'L1=%s\\nL2=%s\\nPS2=%s\\n' \"$_FACET_DUSK_L1\" \"$_FACET_DUSK_L2\" \"$_FACET_DUSK_PS2\"\n"
+                "_FACET_DUSK_T0=1; false; _facet_dusk_prompt; printf 'FAIL=%s\\n' \"$_FACET_DUSK_L2\"\n"
+            )
+            base = {k: v for k, v in os.environ.items() if "FACET_DUSK" not in k and k != "KONSOLE_VERSION"}
+            base.update(HOME=str(root), TERM="xterm-256color", COLORTERM="truecolor", HISTFILE="/dev/null",
+                        FACET_DUSK_IDENTITY="0")
+            cases = {
+                # Konsole draws the legacy-computing wedges itself, so it gets slanted edges.
+                "geometric": ({"LANG": "C.UTF-8", "KONSOLE_VERSION": "260803"},
+                              "┌─\U0001FB4B◈ ~/notes \U0001FB5B", "└─\U0001FB4B⟫\U0001FB5B", "   ⟫ "),
+                "square": ({"LANG": "C.UTF-8"}, "┌─ ◈ ~/notes  ", "└─ ⟫ ", "   ⟫ "),
+                "ascii": ({"LANG": "C", "LC_ALL": "C", "KONSOLE_VERSION": "260803"}, "+- * ~/notes  ", "+- > ", "   . "),
+            }
+            for tier, (extra, line1, line2, cont) in cases.items():
+                env = dict(base, **extra)
+                raw = subprocess.check_output(
+                    ["script", "-qec", "bash --noprofile --norc -ic " + shlex.quote(script), "/dev/null"],
+                    cwd=str(root), env=env, timeout=20)
+                text = ANSI_ESCAPE_RE.sub(b"", raw).replace(b"\x01", b"").replace(b"\x02", b"").decode("utf-8", "replace")
+                got = dict(re.findall(r"^(L1|L2|PS2|FAIL)=(.*?)\r?$", text, re.M))
+                self.assertEqual(got["L1"], line1, tier)
+                self.assertEqual(got["L2"], line2, tier)
+                self.assertEqual(got["PS2"], cont, tier)
+                # The location mark, the input mark and continuation marks share column 4, and the
+                # path and the typed command start together in column 6.
+                for line in (got["L1"], got["L2"], got["PS2"]):
+                    self.assertEqual(len(line[:3]), 3, tier)
+                self.assertEqual(got["L1"][5:7], "~/", tier)
+                self.assertEqual(len(got["L2"]), 5, tier)
+                # A failure keeps the shape and switches the input fill from cyan to magenta.
+                self.assertEqual(got["FAIL"], line2, tier)
+                fills = (bg_truecolor(self.roles["prompt.input_bg"]), bg_truecolor(self.roles["prompt.input_fail_bg"]))
+                ok_at, fail_at = (raw.find(f"\x1b[{fill}m".encode()) for fill in fills)
+                self.assertGreaterEqual(ok_at, 0, tier)
+                self.assertGreater(fail_at, ok_at, tier)
 
     def test_explicit_bat_theme_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -302,7 +349,8 @@ class LiveCliVerificationTests(unittest.TestCase):
                 for k, v in os.environ.items()
                 if "FACET_DUSK" not in k and k not in ("SSH_CONNECTION", "SSH_TTY")
             }
-            env.update(HISTFILE="/dev/null", COLORTERM="truecolor")
+            # The geometric tier runs through tmux and Readline, which must give its wedges one column.
+            env.update(HISTFILE="/dev/null", COLORTERM="truecolor", KONSOLE_VERSION="260803")
             # Mirrors _facet_dusk_show_identity: root and containers always show user@host.
             identity_by_default = (
                 os.geteuid() == 0 or Path("/run/.containerenv").exists() or Path("/.dockerenv").exists()
@@ -321,7 +369,7 @@ class LiveCliVerificationTests(unittest.TestCase):
             cmd = shlex.join(["bash", "--noprofile", "--rcfile", str(rc), "-i"])
             run("-f", "/dev/null", "new-session", "-d", "-c", str(root), cmd)
             try:
-                wait_for("❱")
+                wait_for("└─")
                 run("send-keys", "-l", "ls sample-")
                 run("send-keys", "Tab", "Tab")
                 wait_for("sample-beta")
@@ -333,22 +381,31 @@ class LiveCliVerificationTests(unittest.TestCase):
                 wait_for("multiline-ok")
 
                 def context_rows() -> list[int]:
-                    # The context line is the one directly above each `❱` input line.
+                    # The context line is the one directly above each `└─` input line.
                     lines = run("capture-pane", "-p").splitlines()
-                    return [i - 1 for i, line in enumerate(lines) if line.startswith("❱") and i]
+                    return [i - 1 for i, line in enumerate(lines) if line.startswith("└─") and i]
 
                 def prompt_lines() -> list[str]:
                     lines = run("capture-pane", "-p").splitlines()
                     return [lines[i] for i in context_rows()]
 
-                # Local non-root prompts omit user@host. No prompt draws a frame, rules, or
-                # separator glyphs.
+                # Local non-root prompts omit user@host. The connector opens the context line with
+                # square corners, and the location mark, the input mark and the continuation mark
+                # share one column, as do the path and the typed command.
                 if identity_by_default:
                     self.assertIn("@", prompt_lines()[-1])
                 else:
                     self.assertNotIn("@", prompt_lines()[-1])
-                for glyph in ("╭", "╰", "│", "·"):
-                    self.assertNotIn(glyph, prompt_lines()[-1])
+                lines = run("capture-pane", "-p").splitlines()
+                top = context_rows()[-1]
+                context, entry = lines[top], lines[top + 1]
+                self.assertTrue(context.startswith("┌─\U0001FB4B◈ "), context)
+                self.assertEqual(context.index("◈"), entry.index("⟫"))
+                self.assertTrue(entry.startswith("└─\U0001FB4B⟫\U0001FB5B"), entry)
+                cont = next(line for line in lines if line.endswith("'multiline-ok'"))
+                self.assertEqual(cont.index("⟫"), entry.index("⟫"))
+                for glyph in ("╭", "╰"):
+                    self.assertNotIn(glyph, context)
                 # A blank line separates output from the next prompt.
                 lines = run("capture-pane", "-p").splitlines()
                 last_top = context_rows()[-1]

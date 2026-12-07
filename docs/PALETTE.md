@@ -85,7 +85,6 @@ Generated from `palette/facet-dusk.json`. Contrasts are WCAG 2.1 ratios against 
 | `prompt.dir_sep` | `@text_muted` | `#777DC0` | text muted |
 | `prompt.branch` | `violet` | `#A07EFB` | Violet |
 | `prompt.ok` | `violet.bright` | `#AE97FA` | Violet Bright |
-| `prompt.fail` | `magenta` | `#F551A3` | Magenta |
 | `prompt.duration` | `@text_muted` | `#777DC0` | text muted |
 | `prompt.jobs` | `violet` | `#A07EFB` | Violet |
 | `prompt.venv` | `mint` | `#21B98E` | Mint |
@@ -102,6 +101,17 @@ Generated from `palette/facet-dusk.json`. Contrasts are WCAG 2.1 ratios against 
 | `prompt.git_stash` | `@text_muted` | `#777DC0` | text muted |
 | `prompt.readonly` | `amethyst` | `#CE63EC` | Amethyst |
 | `prompt.label` | `@text_muted` | `#777DC0` | text muted |
+| `prompt.connector` | `@frame` | `#7349D3` | frame |
+| `prompt.icon` | `cyan` | `#28AAEA` | Cyan |
+| `prompt.seg_a` | `@surface_hover` | `#1C1E3C` | surface hover |
+| `prompt.seg_a_bg` | `@surface_hover` | `#1C1E3C` | surface hover |
+| `prompt.seg_b` | `@surface` | `#14152E` | surface |
+| `prompt.seg_b_bg` | `@surface` | `#14152E` | surface |
+| `prompt.input` | `cyan` | `#28AAEA` | Cyan |
+| `prompt.input_bg` | `cyan` | `#28AAEA` | Cyan |
+| `prompt.input_fail` | `magenta` | `#F551A3` | Magenta |
+| `prompt.input_fail_bg` | `magenta` | `#F551A3` | Magenta |
+| `prompt.input_glyph` | `@canvas` | `#000000` | canvas |
 
 ### Files & Tree (LS_COLORS)
 

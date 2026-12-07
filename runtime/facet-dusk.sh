@@ -5,10 +5,13 @@
 # JQ_COLORS, RIPGREP_CONFIG_PATH), a TTY-safe `tree` connector colorizer, and an injection-safe
 # two-line prompt with OSC 133 semantic marks. Colors come from generated `colors.sh`.
 #
-# The prompt hangs its input mark in the left margin, so the context line and the typed command
-# share one left edge. Context: user@host where it matters, the path (anchored at the repository
-# root inside Git), Git branch, operation, file and sync counts, stash, a read-only marker, the
-# Python or Conda environment, background jobs, slow-command duration, and the exit status.
+# The prompt draws two connected lines. The context line opens with a thin connector and sets
+# user@host where it matters, the path (anchored at the repository root inside Git), and the Git
+# branch, operation, file and sync counts and stash on chamfered indigo segments; the Python or
+# Conda environment, background jobs, slow-command duration and exit status follow on the canvas.
+# The input line closes the connector with a cyan input mark, magenta after a failure. The
+# location mark, the input mark and continuation marks share one column, as do the path and the
+# typed command.
 #
 # Opt-outs / overrides:
 #   FACET_DUSK_DISABLE=1        disable this file
@@ -18,6 +21,7 @@
 #   FACET_DUSK_MARKS=0          omit OSC 133 prompt/command marks (Konsole, tmux prompt jumps)
 #   FACET_DUSK_DURATION_MIN=2   threshold in whole seconds before showing command duration
 #   FACET_DUSK_PATH_DEPTH=3     path segments kept before an ellipsis (below the repository root in Git)
+#   FACET_DUSK_GLYPHS=auto      segment edges: geometric (default in Konsole), square (default elsewhere), ascii
 
 [[ $- == *i* ]] || return 0
 [[ -n ${BASH_VERSION-} ]] || return 0
@@ -62,13 +66,26 @@ fi
 [[ -n ${VIRTUAL_ENV_DISABLE_PROMPT+set} ]] || export VIRTUAL_ENV_DISABLE_PROMPT=1
 
 # ---------------------------------------------------------------- glyphs
+# Three tiers draw one layout, cell for cell. `geometric` slants the segment edges with Unicode
+# legacy-computing wedges, which Konsole draws itself at exact cell geometry. `square` ends them
+# with filled cells, since fonts draw block glyphs shorter than many terminals' line height.
+# `ascii` serves locales without UTF-8.
 declare -gA _FACET_DUSK_G
+_FACET_DUSK_TIER=${FACET_DUSK_GLYPHS:-auto}
 case ${LC_ALL:-${LC_CTYPE:-${LANG-}}} in
   *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*)
-    _FACET_DUSK_G=([prompt]='❱' [cont]='·' [fail]='✗' [ahead]='↑' [behind]='↓' [stash]='≡' [ellipsis]='…') ;;
-  *)
-    _FACET_DUSK_G=([prompt]='>' [cont]='.' [fail]='x' [ahead]='^' [behind]='v' [stash]='=' [ellipsis]='...') ;;
+    case $_FACET_DUSK_TIER in
+      geometric|square|ascii) ;;
+      *) if [[ -n ${KONSOLE_VERSION-} && ${TERM-} != linux ]]; then _FACET_DUSK_TIER=geometric
+         else _FACET_DUSK_TIER=square; fi ;;
+    esac ;;
+  *) _FACET_DUSK_TIER=ascii ;;
 esac
+if [[ $_FACET_DUSK_TIER == ascii ]]; then
+  _FACET_DUSK_G=([top]='+-' [bottom]='+-' [icon]='*' [input]='>' [cont]='.' [fail]='x' [ahead]='^' [behind]='v' [stash]='=' [ellipsis]='...')
+else
+  _FACET_DUSK_G=([top]='┌─' [bottom]='└─' [icon]='◈' [input]='⟫' [cont]='⟫' [fail]='✗' [ahead]='↑' [behind]='↓' [stash]='≡' [ellipsis]='…')
+fi
 
 # Wrap SGR sequences in \001..\002 so Readline calculates display column width accurately.
 declare -gA _FACET_DUSK_E=()
@@ -77,14 +94,34 @@ for _facet_dusk_k in "${!FACET_DUSK_SGR[@]}"; do
 done
 unset _facet_dusk_k
 _FACET_DUSK_RST=$'\001\e[0m\002'
+# Inside a segment, a soft reset restores the default weight and foreground but keeps the fill.
+_FACET_DUSK_SR=$'\001\e[22;39m\002'
 _FACET_DUSK_B_USER=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.user]}"$'m\002'
 _FACET_DUSK_B_ROOT=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.root]}"$'m\002'
 _FACET_DUSK_B_LEAF=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.dir_leaf]}"$'m\002'
 _FACET_DUSK_B_REPO=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.repo]}"$'m\002'
 _FACET_DUSK_B_STATE=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.git_state]}"$'m\002'
-# The input arrow is bold so it holds its weight beside the text it introduces.
-_FACET_DUSK_B_OK=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.ok]}"$'m\002'
-_FACET_DUSK_B_FAIL=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.fail]}"$'m\002'
+# Segment edges by fill: the two context fills, the input fill, and the failed-input fill. A wedge
+# draws in the fill color on the canvas: the opening one leans into the segment, the closing one
+# out of it, so each segment is a parallelogram. The other tiers switch to the fill, fill one lead
+# cell where the wedge would stand at the start of a line, and leave the closing cell empty.
+declare -ga _FACET_DUSK_OPEN=() _FACET_DUSK_CLOSE=()
+_FACET_DUSK_LEAD=' '
+[[ $_FACET_DUSK_TIER != geometric ]] || _FACET_DUSK_LEAD=
+for _facet_dusk_k in seg_a seg_b input input_fail; do
+  if [[ $_FACET_DUSK_TIER == geometric ]]; then
+    _FACET_DUSK_OPEN+=("${_FACET_DUSK_E[prompt.$_facet_dusk_k]}🭋${_FACET_DUSK_E[prompt.${_facet_dusk_k}_bg]}")
+    _FACET_DUSK_CLOSE+=("${_FACET_DUSK_RST}${_FACET_DUSK_E[prompt.$_facet_dusk_k]}🭛${_FACET_DUSK_RST}")
+  else
+    _FACET_DUSK_OPEN+=("${_FACET_DUSK_E[prompt.${_facet_dusk_k}_bg]}")
+    _FACET_DUSK_CLOSE+=("${_FACET_DUSK_RST} ")
+  fi
+done
+unset _facet_dusk_k
+# The input segment: a bold canvas-colored mark on a cyan fill, magenta after a failure.
+_FACET_DUSK_INPUT_B=$'\001\e[1;'"${FACET_DUSK_SGR[prompt.input_glyph]}"$'m\002'
+_FACET_DUSK_INPUT_OK="${_FACET_DUSK_OPEN[2]}${_FACET_DUSK_LEAD}${_FACET_DUSK_INPUT_B}${_FACET_DUSK_G[input]}${_FACET_DUSK_CLOSE[2]}"
+_FACET_DUSK_INPUT_FAIL="${_FACET_DUSK_OPEN[3]}${_FACET_DUSK_LEAD}${_FACET_DUSK_INPUT_B}${_FACET_DUSK_G[input]}${_FACET_DUSK_CLOSE[3]}"
 
 # OSC 133 semantic marks: A prompt start, B input start, C output start, D;status command end.
 # Konsole uses them for prompt navigation and click-to-move; tmux for next-prompt/previous-prompt.
@@ -228,16 +265,16 @@ _facet_dusk_git() {
   fi
 
   br=${br//[[:cntrl:]]/?}
-  local seg="${_FACET_DUSK_E[prompt.branch]}${br}${_FACET_DUSK_RST}"
-  if [[ -n $op ]]; then seg+=" ${_FACET_DUSK_B_STATE}${op}${step:+ $step/$total}${_FACET_DUSK_RST}"; fi
-  if (( con )); then seg+=" ${_FACET_DUSK_E[prompt.git_conflict]}!${con}${_FACET_DUSK_RST}"; fi
-  if (( add )); then seg+=" ${_FACET_DUSK_E[prompt.git_added]}+${add}${_FACET_DUSK_RST}"; fi
-  if (( mod )); then seg+=" ${_FACET_DUSK_E[prompt.git_modified]}~${mod}${_FACET_DUSK_RST}"; fi
-  if (( del )); then seg+=" ${_FACET_DUSK_E[prompt.git_deleted]}-${del}${_FACET_DUSK_RST}"; fi
-  if (( unt )); then seg+=" ${_FACET_DUSK_E[prompt.git_untracked]}?${unt}${_FACET_DUSK_RST}"; fi
-  if (( ab_a )); then seg+=" ${_FACET_DUSK_E[prompt.git_ahead]}${_FACET_DUSK_G[ahead]}${ab_a}${_FACET_DUSK_RST}"; fi
-  if (( ab_b )); then seg+=" ${_FACET_DUSK_E[prompt.git_behind]}${_FACET_DUSK_G[behind]}${ab_b}${_FACET_DUSK_RST}"; fi
-  if (( stash )); then seg+=" ${_FACET_DUSK_E[prompt.git_stash]}${_FACET_DUSK_G[stash]}${stash}${_FACET_DUSK_RST}"; fi
+  local seg="${_FACET_DUSK_E[prompt.branch]}${br}${_FACET_DUSK_SR}"
+  if [[ -n $op ]]; then seg+=" ${_FACET_DUSK_B_STATE}${op}${step:+ $step/$total}${_FACET_DUSK_SR}"; fi
+  if (( con )); then seg+=" ${_FACET_DUSK_E[prompt.git_conflict]}!${con}${_FACET_DUSK_SR}"; fi
+  if (( add )); then seg+=" ${_FACET_DUSK_E[prompt.git_added]}+${add}${_FACET_DUSK_SR}"; fi
+  if (( mod )); then seg+=" ${_FACET_DUSK_E[prompt.git_modified]}~${mod}${_FACET_DUSK_SR}"; fi
+  if (( del )); then seg+=" ${_FACET_DUSK_E[prompt.git_deleted]}-${del}${_FACET_DUSK_SR}"; fi
+  if (( unt )); then seg+=" ${_FACET_DUSK_E[prompt.git_untracked]}?${unt}${_FACET_DUSK_SR}"; fi
+  if (( ab_a )); then seg+=" ${_FACET_DUSK_E[prompt.git_ahead]}${_FACET_DUSK_G[ahead]}${ab_a}${_FACET_DUSK_SR}"; fi
+  if (( ab_b )); then seg+=" ${_FACET_DUSK_E[prompt.git_behind]}${_FACET_DUSK_G[behind]}${ab_b}${_FACET_DUSK_SR}"; fi
+  if (( stash )); then seg+=" ${_FACET_DUSK_E[prompt.git_stash]}${_FACET_DUSK_G[stash]}${stash}${_FACET_DUSK_SR}"; fi
   _FACET_DUSK_GIT=$seg
 }
 
@@ -245,18 +282,18 @@ _facet_dusk_git() {
 # the current directory is bold. Long paths keep the last FACET_DUSK_PATH_DEPTH segments.
 _facet_dusk_path() {
   local p=${PWD//[[:cntrl:]]/?} depth=${FACET_DUSK_PATH_DEPTH:-3} root=${_FACET_DUSK_ROOT-} i n start=0 out
-  local par=${_FACET_DUSK_E[prompt.dir]} sp="${_FACET_DUSK_E[prompt.dir_sep]}/${_FACET_DUSK_RST}"
+  local par=${_FACET_DUSK_E[prompt.dir]} sp="${_FACET_DUSK_E[prompt.dir_sep]}/${_FACET_DUSK_SR}"
   local -a parts=()
   # A repository at ~ or / (a dotfiles repository) keeps the ordinary form.
   if [[ -n $root && $root != / && $root != "$HOME" && ( $PWD == "$root" || $PWD == "$root"/* ) ]]; then
     p=${p:${#root}}
     p=${p#/}
     root=${root##*/}
-    out="${_FACET_DUSK_B_REPO}${root//[[:cntrl:]]/?}${_FACET_DUSK_RST}"
+    out="${_FACET_DUSK_B_REPO}${root//[[:cntrl:]]/?}${_FACET_DUSK_SR}"
     [[ -z $p ]] || IFS=/ read -ra parts <<<"$p"
     n=${#parts[@]}
-    if (( n > depth )); then start=$(( n - depth )); out+="${sp}${par}${_FACET_DUSK_G[ellipsis]}${_FACET_DUSK_RST}"; fi
-    for (( i = start; i < n; i++ )); do out+="${sp}${par}${parts[i]}${_FACET_DUSK_RST}"; done
+    if (( n > depth )); then start=$(( n - depth )); out+="${sp}${par}${_FACET_DUSK_G[ellipsis]}${_FACET_DUSK_SR}"; fi
+    for (( i = start; i < n; i++ )); do out+="${sp}${par}${parts[i]}${_FACET_DUSK_SR}"; done
     REPLY=$out
     return
   fi
@@ -268,11 +305,11 @@ _facet_dusk_path() {
   fi
   [[ -z $p ]] || IFS=/ read -ra parts <<<"$p"
   n=${#parts[@]}
-  if (( n == 0 )); then REPLY="${_FACET_DUSK_B_LEAF}${anchor}${_FACET_DUSK_RST}"; return; fi
-  if [[ $anchor == '~' ]]; then out="${par}~${_FACET_DUSK_RST}${sp}"; else out=$sp; fi
-  if (( n > depth )); then start=$(( n - depth )); out+="${par}${_FACET_DUSK_G[ellipsis]}${_FACET_DUSK_RST}${sp}"; fi
-  for (( i = start; i < n - 1; i++ )); do out+="${par}${parts[i]}${_FACET_DUSK_RST}${sp}"; done
-  REPLY="${out}${_FACET_DUSK_B_LEAF}${parts[n-1]}${_FACET_DUSK_RST}"
+  if (( n == 0 )); then REPLY="${_FACET_DUSK_B_LEAF}${anchor}${_FACET_DUSK_SR}"; return; fi
+  if [[ $anchor == '~' ]]; then out="${par}~${_FACET_DUSK_SR}${sp}"; else out=$sp; fi
+  if (( n > depth )); then start=$(( n - depth )); out+="${par}${_FACET_DUSK_G[ellipsis]}${_FACET_DUSK_SR}${sp}"; fi
+  for (( i = start; i < n - 1; i++ )); do out+="${par}${parts[i]}${_FACET_DUSK_SR}${sp}"; done
+  REPLY="${out}${_FACET_DUSK_B_LEAF}${parts[n-1]}${_FACET_DUSK_SR}"
 }
 
 _facet_dusk_show_identity() {
@@ -298,19 +335,20 @@ _facet_dusk_prompt() {
   fi
   _FACET_DUSK_PROMPTS=1
 
-  # Segments are separated by space alone: no rules, brackets, or frame glyphs.
-  local gap='  ' l1= git=
+  # Context sits on chamfered indigo segments that alternate two fills; status follows on the canvas.
+  local -a segs=()
+  local gap='  ' status= git=
   if _facet_dusk_show_identity; then
     local pu='\u' ph='\h' ub=$_FACET_DUSK_B_USER
     (( EUID != 0 )) || ub=$_FACET_DUSK_B_ROOT
-    l1="${ub}${pu@P}${_FACET_DUSK_RST}${_FACET_DUSK_E[prompt.at]}@${_FACET_DUSK_E[prompt.host]}${ph@P}${_FACET_DUSK_RST}${gap}"
+    segs+=("${ub}${pu@P}${_FACET_DUSK_SR}${_FACET_DUSK_E[prompt.at]}@${_FACET_DUSK_E[prompt.host]}${ph@P}${_FACET_DUSK_SR}")
   fi
   # Git runs first: it finds the repository root that anchors the path.
   if _facet_dusk_git; then git=$_FACET_DUSK_GIT; fi
   _facet_dusk_path
-  l1+=$REPLY
-  if [[ -d . && ! -w . ]]; then l1+=" ${_FACET_DUSK_E[prompt.readonly]}ro${_FACET_DUSK_RST}"; fi
-  [[ -z $git ]] || l1+="${gap}${git}"
+  if [[ -d . && ! -w . ]]; then REPLY+=" ${_FACET_DUSK_E[prompt.readonly]}ro${_FACET_DUSK_SR}"; fi
+  segs+=("$REPLY")
+  [[ -z $git ]] || segs+=("$git")
   local env=${VIRTUAL_ENV-} kind=py
   if [[ -n $env ]]; then
     env=${env%/}
@@ -320,29 +358,38 @@ _facet_dusk_prompt() {
     env=$CONDA_DEFAULT_ENV kind=conda
   fi
   if [[ -n $env ]]; then
-    l1+="${gap}${_FACET_DUSK_E[prompt.label]}${kind} ${_FACET_DUSK_E[prompt.venv]}${env//[[:cntrl:]]/?}${_FACET_DUSK_RST}"
+    status+="${gap}${_FACET_DUSK_E[prompt.label]}${kind} ${_FACET_DUSK_E[prompt.venv]}${env//[[:cntrl:]]/?}${_FACET_DUSK_RST}"
   fi
   local nj='\j'
   nj=${nj@P}
-  if (( nj > 0 )); then l1+="${gap}${_FACET_DUSK_E[prompt.jobs]}&${nj}${_FACET_DUSK_RST}"; fi
+  if (( nj > 0 )); then status+="${gap}${_FACET_DUSK_E[prompt.jobs]}&${nj}${_FACET_DUSK_RST}"; fi
   if (( ran && dur >= FACET_DUSK_DURATION_MIN * 1000000 )); then
     _facet_dusk_fmt_dur "$dur"
-    l1+="${gap}${_FACET_DUSK_E[prompt.duration]}${REPLY}${_FACET_DUSK_RST}"
+    status+="${gap}${_FACET_DUSK_E[prompt.duration]}${REPLY}${_FACET_DUSK_RST}"
   fi
-  local mark=$_FACET_DUSK_B_OK
+  local input=$_FACET_DUSK_INPUT_OK
   if (( ran && rc != 0 )); then
     _facet_dusk_signal "$rc"
-    l1+="${gap}${_FACET_DUSK_E[prompt.exit_code]}${_FACET_DUSK_G[fail]} ${rc}${REPLY:+ $REPLY}${_FACET_DUSK_RST}"
-    mark=$_FACET_DUSK_B_FAIL
+    status+="${gap}${_FACET_DUSK_E[prompt.exit_code]}${_FACET_DUSK_G[fail]} ${rc}${REPLY:+ $REPLY}${_FACET_DUSK_RST}"
+    input=$_FACET_DUSK_INPUT_FAIL
   fi
-  # The context line is indented by the mark's width, so it lines up with the typed command.
-  _FACET_DUSK_L1="${_FACET_DUSK_MARK_A}  ${l1}"
-  _FACET_DUSK_L2="${mark}${_FACET_DUSK_G[prompt]}${_FACET_DUSK_RST} ${_FACET_DUSK_MARK_B}"
+
+  # The first segment carries the location mark, in the input mark's column. Segments alternate
+  # fills and stand apart by one cell of canvas.
+  local i l1="${_FACET_DUSK_E[prompt.connector]}${_FACET_DUSK_G[top]}${_FACET_DUSK_RST}"
+  l1+="${_FACET_DUSK_OPEN[0]}${_FACET_DUSK_LEAD}${_FACET_DUSK_E[prompt.icon]}${_FACET_DUSK_G[icon]}${_FACET_DUSK_SR} ${segs[0]} "
+  for (( i = 1; i < ${#segs[@]}; i++ )); do
+    l1+="${_FACET_DUSK_CLOSE[(i - 1) % 2]}${_FACET_DUSK_OPEN[i % 2]}${_FACET_DUSK_SR} ${segs[i]} "
+  done
+  l1+=${_FACET_DUSK_CLOSE[(i - 1) % 2]}
+  # The closing edge already parts the segments from the status, so the first gap is one space.
+  _FACET_DUSK_L1="${_FACET_DUSK_MARK_A}${l1}${status# }"
+  _FACET_DUSK_L2="${_FACET_DUSK_E[prompt.connector]}${_FACET_DUSK_G[bottom]}${_FACET_DUSK_RST}${input}${_FACET_DUSK_MARK_B}"
   return "$rc"
 }
 
-# Continuation lines keep the mark column, so their text lines up with the command above.
-_FACET_DUSK_PS2="${_FACET_DUSK_MARK_A}${_FACET_DUSK_E[prompt.sep]}${_FACET_DUSK_G[cont]}${_FACET_DUSK_RST} ${_FACET_DUSK_MARK_B}"
+# Continuation lines put a quiet mark in the input mark's column, so their text lines up above.
+_FACET_DUSK_PS2="${_FACET_DUSK_MARK_A}   ${_FACET_DUSK_E[prompt.sep]}${_FACET_DUSK_G[cont]}${_FACET_DUSK_RST} ${_FACET_DUSK_MARK_B}"
 _FACET_DUSK_L1='\u@\h \w'
 _FACET_DUSK_L2='\$ '
 _FACET_DUSK_PROMPTS=0

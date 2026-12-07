@@ -2,6 +2,17 @@
 
 Facet Dusk versions follow `YYYY.MM.N`. The build number counts official releases.
 
+## 2026.12.4 · Build 6
+
+### Prompt
+
+- Redesigned the Bash prompt around two connected lines. A thin violet connector (`┌─`, `└─`) joins the context line to the input line. Context sits on chamfered indigo segments, one for `user@host` where it shows, one for the path and one for Git. The segments alternate the surface and hover fills and stand one cell of canvas apart. The environment, jobs, duration and exit status follow on the canvas.
+- The input line ends in a compact cyan segment carrying a bold black `⟫`, which turns magenta after a failed command. The location mark `◈`, the input mark and the continuation mark `⟫` share one column, and the path and the typed command start together two columns later.
+- In Konsole, segment edges are slanted. They use Unicode legacy-computing wedges, which Konsole draws itself at exact cell geometry. Other terminals get the same layout with square edges drawn from background fill alone, because fonts draw block glyphs shorter than many terminals' line height. Locales without UTF-8 get an ASCII form. `FACET_DUSK_GLYPHS=geometric`, `square` or `ascii` overrides the choice. Every glyph comes from JetBrains Mono or is drawn by Konsole, so no Nerd Font is needed.
+- Text keeps its contrast on the segments: path text measures at least 4.98:1, Git status at least 5.6:1, and the input mark 8.0:1 on cyan and 6.6:1 on magenta. Eleven new palette roles reuse existing tokens, so the palette gains no colors, and the unused `prompt.fail` role is gone.
+- Rendering a prompt costs about 0.2 ms more than before outside Git. Inside a repository it still starts one `git` process.
+- Tests pin every tier's layout and column alignment, the failure fill, and the geometric tier running through tmux and Readline. Recaptured both screenshots; a pixel audit finds no gray, near-white or warm color in the terminal render beyond glyph-edge blends.
+
 ## 2026.12.3 · Build 5
 
 ### Palette

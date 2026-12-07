@@ -19,18 +19,20 @@ The inspector lists each ANSI slot with its role and pairs the indexed swatch wi
 
 ## The prompt
 
-The Bash prompt uses two lines: context on the first and a bold `❱` on the second. The mark hangs in the left margin, so the context line and the command you type share one left edge, and a blank line separates each command's output from the next prompt. Segments are separated by space alone, with no frame, rules or separator glyphs. Each segment appears only when it has something to say.
+The Bash prompt draws two connected lines. A thin violet connector runs from the context line down to the input line. Context sits on chamfered indigo segments, and the input line ends in a small cyan segment with a bold `⟫`, which turns magenta after a failed command. The location mark `◈` and the input mark share one column, so the path and the command you type start together. A blank line separates each command's output from the next prompt, and each segment appears only when it has something to say.
 
 ```text
-  spectra/web  feature rebase 2/5 !1 +2 ~1 ?3 ≡1  2.4s  ✗ 1
-❱ git rebase --continue
+┌─ ◈ spectra/web   feature rebase 2/5 !1 +2 ~1 ?3 ≡1   2.4s  ✗ 1
+└─ ⟫ git rebase --continue
 ```
 
-- **Path:** inside a Git repository the path starts at the repository root, in bold (`spectra/web`). Elsewhere it starts at `~` or `/`, with the current directory in bold. A directory you can't write to gets `ro`.
-- **Git:** the branch, or `@` and a short commit when detached. During a rebase, merge, cherry-pick, revert, bisect or `git am` it names the operation and the rebase step, and keeps showing the branch being rebased. Then conflicts (`!`), staged additions (`+`), modifications (`~`), deletions (`-`), untracked files (`?`), commits ahead (`↑`) and behind (`↓`), and stash entries (`≡`). Outside a repository the prompt starts no `git` process.
-- **Environment:** the Python virtual environment (`py tools`) or Conda environment (`conda ml`), and background jobs in shell notation (`&2`).
-- **Feedback:** the duration of slow commands (`2.4s`, `3m 07s`) and the exit status with its signal name (`✗ 130 INT`). A failed command turns the mark magenta; pressing Enter on an empty line clears the failure.
-- **Identity:** `user@host` appears only for root, over SSH or inside a container, where it matters.
+In Konsole, segment edges are slanted, so each segment is a parallelogram. The slants are Unicode legacy-computing wedges, which Konsole draws itself at exact cell geometry. Other terminals get the same layout with square edges, drawn from background fill alone because fonts draw block glyphs shorter than many terminals' line height. Locales without UTF-8 get an ASCII form. Every glyph comes from JetBrains Mono or is drawn by Konsole, so no Nerd Font is needed.
+
+- **Path:** the first segment. Inside a Git repository the path starts at the repository root, in bold (`spectra/web`). Elsewhere it starts at `~` or `/`, with the current directory in bold. A directory you can't write to gets `ro`.
+- **Git:** a segment of its own: the branch, or `@` and a short commit when detached. During a rebase, merge, cherry-pick, revert, bisect or `git am` it names the operation and the rebase step, and keeps showing the branch being rebased. Then conflicts (`!`), staged additions (`+`), modifications (`~`), deletions (`-`), untracked files (`?`), commits ahead (`↑`) and behind (`↓`), and stash entries (`≡`). Outside a repository the prompt starts no `git` process.
+- **Environment:** on the canvas after the segments, the Python virtual environment (`py tools`) or Conda environment (`conda ml`), and background jobs in shell notation (`&2`).
+- **Feedback:** the duration of slow commands (`2.4s`, `3m 07s`) and the exit status with its signal name (`✗ 130 INT`). A failed command turns the input segment magenta; pressing Enter on an empty line clears the failure.
+- **Identity:** `user@host` gets a segment before the path, only for root, over SSH or inside a container, where it matters.
 - **Shell integration:** OSC 133 marks tell Konsole where each prompt, command and output starts, for its semantic selection and prompt jumps. They also give tmux the positions its `next-prompt` and `previous-prompt` copy-mode commands use.
 
 The tmux status bar sits on the canvas with no dividers or marker glyphs. The session name changes color while the prefix key is held, a badge appears in copy or view mode, window numbers stay muted beside their names, and pane borders stay quiet. Glyphs fall back to ASCII outside UTF-8 locales.
@@ -67,6 +69,7 @@ Set `FACET_DUSK_DISABLE=1` before sourcing Bash to opt out. These variables adju
 | `FACET_DUSK_MARKS=0` | Omit the OSC 133 marks. |
 | `FACET_DUSK_DURATION_MIN=N` | Show durations from N seconds (default 2). |
 | `FACET_DUSK_PATH_DEPTH=N` | Keep N trailing path segments, below the repository root inside Git (default 3). |
+| `FACET_DUSK_GLYPHS=geometric`, `square` or `ascii` | Choose the segment edges. By default Konsole gets `geometric`, other UTF-8 terminals `square`, and other locales `ascii`. |
 
 IntelliJ IDEA 2026.3 warns at startup about any plugin whose update source it can't identify. The installer names a local plugin repository, `~/.config/facet-dusk/jetbrains/updatePlugins.xml`, as the theme plugin's source, so the warning doesn't appear and updates still come from the installer. Facet Dusk never uses JetBrains Marketplace as the source, because anyone could publish a plugin there under the same id. The source setting stays on this machine, but if Settings Sync is on, IntelliJ may sync the theme selection to your other installations. A few letters stay white because no theme can reach them: the IntelliJ logo, the initial on a project avatar, which IntelliJ draws in code, and letters on some stock icons, such as the `TS` on a TypeScript file badge, which use the SVG keyword `white` while IntelliJ recolors only hex values.
 
