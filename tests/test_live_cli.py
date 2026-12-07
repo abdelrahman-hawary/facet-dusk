@@ -191,15 +191,15 @@ class LiveCliVerificationTests(unittest.TestCase):
             lines = [line.strip() for line in re.findall(r"L1<(.*?)>", text)]
             self.assertEqual(len(lines), 5, text)
             at_root, in_deep, in_plain, with_env, in_locked = lines
-            # The connector leads in at an angle; segments stand one cell apart. Inside
+            # A long arrow leads into the path; segments stand one cell apart. Inside
             # Git the path starts at the repository root; a rebase names the branch it rewrites.
-            self.assertEqual(at_root, "┌─╱  spectra   feature rebase 1/1 !1 ?1 ≡1")
-            self.assertTrue(in_deep.startswith("┌─╱  spectra/…/src/lib/color   feature rebase 1/1"), in_deep)
-            self.assertEqual(in_plain, "┌─╱  ~/notes")
+            self.assertEqual(at_root, "┍━━━━━━━━▶  spectra   feature rebase 1/1 !1 ?1 ≡1")
+            self.assertTrue(in_deep.startswith("┍━━━━━━━━▶  spectra/…/src/lib/color   feature rebase 1/1"), in_deep)
+            self.assertEqual(in_plain, "┍━━━━━━━━▶  ~/notes")
             self.assertIn("NOGIT", text)
-            self.assertEqual(with_env, "┌─╱  ~/notes   py tools  &1")
+            self.assertEqual(with_env, "┍━━━━━━━━▶  ~/notes   py tools  &1")
             if os.geteuid() != 0:
-                self.assertEqual(in_locked, "┌─╱  ~/locked ro")
+                self.assertEqual(in_locked, "┍━━━━━━━━▶  ~/locked ro")
 
     def test_prompt_glyph_tiers_share_one_layout(self) -> None:
         with tempfile.TemporaryDirectory(prefix="facet-dusk-tiers-") as tmp:
@@ -219,9 +219,9 @@ class LiveCliVerificationTests(unittest.TestCase):
             cases = {
                 # Konsole draws the legacy-computing wedges itself, so it gets slanted edges.
                 "geometric": ({"LANG": "C.UTF-8", "KONSOLE_VERSION": "260803"},
-                              "┌─\U0001FB4A\U0001FB41 ~/notes \U0001FB5B", "└─\U0001FB4B⟫\U0001FB5B", "   ⟫ "),
-                "square": ({"LANG": "C.UTF-8"}, "┌─╱  ~/notes  ", "└─ ⟫ ", "   ⟫ "),
-                "ascii": ({"LANG": "C", "LC_ALL": "C", "KONSOLE_VERSION": "260803"}, "+-/  ~/notes  ", "+- > ", "   . "),
+                              "┍━━━━━━━━\uE0B0\U0001FB4B ~/notes \U0001FB5B", "└─\U0001FB4B⟫\U0001FB5B", "   ⟫ "),
+                "square": ({"LANG": "C.UTF-8"}, "┍━━━━━━━━▶  ~/notes  ", "└─ ⟫ ", "   ⟫ "),
+                "ascii": ({"LANG": "C", "LC_ALL": "C", "KONSOLE_VERSION": "260803"}, "+-------->  ~/notes  ", "+- > ", "   . "),
             }
             for tier, (extra, line1, line2, cont) in cases.items():
                 env = dict(base, **extra)
@@ -233,11 +233,13 @@ class LiveCliVerificationTests(unittest.TestCase):
                 self.assertEqual(got["L1"], line1, tier)
                 self.assertEqual(got["L2"], line2, tier)
                 self.assertEqual(got["PS2"], cont, tier)
-                # The input mark and continuation marks share column 4, and the path and the typed
-                # command start together in column 6.
+                # The input mark and continuation marks share column 4. In every tier the context line
+                # opens with the same arrow: an eight-cell shaft, a head in column 10, and the path in
+                # column 13.
                 for line in (got["L1"], got["L2"], got["PS2"]):
                     self.assertEqual(len(line[:3]), 3, tier)
-                self.assertEqual(got["L1"][5:7], "~/", tier)
+                self.assertEqual(len(set(got["L1"][1:9])), 1, tier)
+                self.assertEqual(got["L1"][12:14], "~/", tier)
                 self.assertEqual(len(got["L2"]), 5, tier)
                 # A failure keeps the shape and switches the input fill from cyan to magenta.
                 self.assertEqual(got["FAIL"], line2, tier)
@@ -390,8 +392,7 @@ class LiveCliVerificationTests(unittest.TestCase):
                     return [lines[i] for i in context_rows()]
 
                 # Local non-root prompts omit user@host. The connector opens the context line with
-                # square corners; the input mark and the continuation mark share one column, and the
-                # path starts in the typed command's column.
+                # square corners; the input mark and the continuation mark share one column.
                 if identity_by_default:
                     self.assertIn("@", prompt_lines()[-1])
                 else:
@@ -399,9 +400,9 @@ class LiveCliVerificationTests(unittest.TestCase):
                 lines = run("capture-pane", "-p").splitlines()
                 top = context_rows()[-1]
                 context, entry = lines[top], lines[top + 1]
-                # The context line rises in over a longer, shallower slope than the input line's edge.
-                self.assertTrue(context.startswith("┌─\U0001FB4A\U0001FB41 "), context)
-                self.assertNotEqual(context[5], " ")
+                # The context line opens with one long arrow that meets the first segment's edge,
+                # well past the input line's two-cell lead.
+                self.assertTrue(context.startswith("┍━━━━━━━━\uE0B0\U0001FB4B "), context)
                 self.assertTrue(entry.startswith("└─\U0001FB4B⟫\U0001FB5B"), entry)
                 cont = next(line for line in lines if line.endswith("'multiline-ok'"))
                 self.assertEqual(cont.index("⟫"), entry.index("⟫"))

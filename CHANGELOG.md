@@ -2,6 +2,14 @@
 
 Facet Dusk versions follow `YYYY.MM.N`. The build number counts official releases.
 
+## 2026.12.7 · Build 9
+
+### Prompt
+
+- The context line now opens with one long violet arrow. The connector's corner turns into a heavy shaft eight cells long, and a sharp head points at the path, so the arrow reads at a glance at normal size, well past the input line's short two-cell lead. In Konsole the head is the solid Powerline triangle (U+E0B0, in JetBrains Mono), a full row high, and meets the path segment's slanted edge. Other terminals get a `▶` head one cell clear of the fill, and the ASCII form is `+-------->`. The path starts in column 13 in every tier.
+- The input line is unchanged: a short `└─` lead into the compact cyan `⟫` segment, magenta after a failure.
+- Rechecked both renders: Konsole 26.08.3 with tmux 3.8, and the IntelliJ IDEA 2026.3 terminal. A pixel audit of the terminal screenshot finds no gray, near-white or warm color beyond glyph-edge blends.
+
 ## 2026.12.6 · Build 8
 
 ### IntelliJ
