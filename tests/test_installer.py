@@ -217,6 +217,36 @@ class InstallerLifecycleTests(unittest.TestCase):
                 self.assertIn('themeId="FacetDusk"', (ide / "options" / "laf.xml").read_text())
                 self.assertTrue((plugins / "facet-dusk-theme.jar").is_file())
 
+                # Saving settings in IntelliJ rewrites two owned files in equivalent forms: the
+                # update source in its $USER_HOME$ macro form, and the scheme as a partial save
+                # that keeps only what differs from the bundled Facet Dusk scheme. Neither is drift,
+                # and uninstall must still recognise the source as its own.
+                user_sources = ide / "options" / "pluginUpdateSources.xml"
+                macro = "file://$USER_HOME$/" + repository.relative_to(hp.home).as_posix()
+                user_sources.write_text(user_sources.read_text().replace(repository.as_uri(), macro))
+                (ide / "colors" / "_@user_Facet Dusk.icls").write_text(
+                    '<scheme name="_@user_Facet Dusk" version="142" parent_scheme="Darcula">\n'
+                    '  <option name="FONT_SCALE" value="1.0" />\n  <metaInfo>\n'
+                    '    <property name="ide">idea</property>\n'
+                    '    <property name="originalScheme">Facet Dusk</property>\n'
+                    '    <property name="partialSave">true</property>\n  </metaInfo>\n'
+                    '  <option name="LINE_SPACING" value="1.2" />\n'
+                    '  <option name="EDITOR_FONT_NAME" value="JetBrains Mono" />\n</scheme>')
+                report = audit(self.palette, hp)
+                for key in ("jetbrains_scheme_current", "jetbrains_update_source", "idea_colors_current"):
+                    self.assertTrue(report[key], key)
+                # A partial save that overrides a palette color is real drift.
+                partial = (ide / "colors" / "_@user_Facet Dusk.icls").read_text()
+                (ide / "colors" / "_@user_Facet Dusk.icls").write_text(partial.replace(
+                    "</scheme>", '  <colors>\n    <option name="CARET_COLOR" value="123456" />\n'
+                    '  </colors>\n</scheme>'))
+                self.assertFalse(audit(self.palette, hp)["jetbrains_scheme_current"])
+                (ide / "colors" / "_@user_Facet Dusk.icls").write_text(partial)
+                # Reinstalling leaves the equivalent forms alone, so Backup and Sync sees no change.
+                normalized = _snapshot_tree(root)
+                install(self.palette, hp, with_jetbrains=True)
+                self.assertEqual(_snapshot_tree(root), normalized)
+
                 uninstall(self.palette, hp)
             after = _snapshot_tree(root)
             for rel, digest in before.items():

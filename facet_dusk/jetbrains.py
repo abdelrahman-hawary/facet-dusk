@@ -909,3 +909,39 @@ def build_user_scheme(palette: Palette, carry_from: str | None = None) -> str:
         root.insert(idx, child)
     ET.indent(root, space="  ")
     return ET.tostring(root, encoding="unicode") + "\n"
+
+
+def resolve_partial_scheme(palette: Palette, text: str) -> str:
+    """The complete scheme an IntelliJ partial save of the user scheme stands for.
+
+    When IntelliJ saves a copy of a bundled scheme it may mark it `partialSave` and write only
+    the colors and attributes that differ from the original, here the scheme in the theme
+    plugin. Overlaying those on the original gives the scheme the IDE shows, in the layout
+    `build_user_scheme` writes, so the two compare directly. Other text is returned unchanged.
+    """
+    root = ET.fromstring(text)
+    meta = root.find("metaInfo")
+    props = {p.get("name"): p.text for p in meta.iter("property")} if meta is not None else {}
+    if props.get("partialSave") != "true" or props.get("originalScheme") != palette.name:
+        return text
+    root.remove(meta)
+    meta = ET.Element("metaInfo")
+    for key, value in (("ide", "idea"), ("originalScheme", palette.name)):
+        ET.SubElement(meta, "property", name=key).text = value
+    root.insert(0, meta)
+    original = ET.fromstring(build_editor_scheme(palette))
+    for tag in ("colors", "attributes"):
+        merged = original.find(tag)
+        own = root.find(tag)
+        if own is not None:
+            overrides = {option.get("name"): option for option in own.findall("option")}
+            for idx, option in enumerate(list(merged) if merged is not None else []):
+                if option.get("name") in overrides:
+                    merged[idx] = overrides.pop(option.get("name"))
+            if merged is None:
+                merged = ET.Element(tag)
+            merged.extend(overrides.values())
+            root.remove(own)
+        if merged is not None:
+            root.append(merged)
+    return ET.tostring(root, encoding="unicode")

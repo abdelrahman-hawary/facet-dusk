@@ -2,6 +2,14 @@
 
 Facet Dusk versions follow `YYYY.MM.N`. The build number counts official releases.
 
+## 2026.12.6 · Build 8
+
+### IntelliJ
+
+- Uninstall now restores the theme plugin's previous update source after IntelliJ has re-saved it. The IDE rewrites the local repository path in its `$USER_HOME$` form, which uninstall used to miss, leaving the plugin pointed at a repository it then deleted.
+- `audit` no longer reports drift after ordinary IntelliJ use. A user scheme the IDE re-saved as a partial save (only fonts, with every color taken from the bundled Facet Dusk scheme) is resolved against that scheme before comparing, and the `$USER_HOME$` form of the update source counts as the installer's own. A partial save that overrides a palette color still counts as drift.
+- Reinstalling leaves those equivalent IDE-saved files untouched, so a deploy gives Backup and Sync nothing to upload.
+
 ## 2026.12.5 · Build 7
 
 ### Prompt

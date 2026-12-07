@@ -131,6 +131,15 @@ class JetBrainsPaths:
     config: Path
     plugins: Path
     repository: Path  # the local plugin repository named as the theme plugin's update source
+    home: Path  # what IntelliJ's $USER_HOME$ macro stands for
+
+    def names_repository(self, source: str | None) -> bool:
+        """Whether an update source names our repository, in the absolute form the installer
+        writes or in the $USER_HOME$ macro form IntelliJ rewrites it to when saving."""
+        macro = "file://$USER_HOME$/"
+        if source and source.startswith(macro):
+            source = (self.home / source[len(macro):]).as_uri()
+        return source == self.repository.as_uri()
 
     @property
     def jar(self) -> Path:
@@ -162,6 +171,7 @@ def discover_jetbrains(paths: HostPaths) -> JetBrainsPaths | None:
         configs[0],
         paths.data / "JetBrains" / configs[0].name,
         paths.target_dir / "jetbrains" / jetbrains.UPDATE_REPOSITORY,
+        paths.home,
     )
 
 
@@ -554,7 +564,10 @@ def _install_jetbrains(palette: Palette, jb: JetBrainsPaths, receipt: dict) -> l
     if carry is None and previous and Path(previous).name == previous:
         carry = _read(jb.scheme_file(previous))
     user_scheme.parent.mkdir(parents=True, exist_ok=True)
-    _write_text_preserve_mode(user_scheme, jetbrains.build_user_scheme(palette, carry))
+    # A scheme the IDE has re-saved in an equivalent form stays as it is, so a reinstall gives
+    # Backup and Sync nothing to upload.
+    if not (user_scheme.is_file() and _user_scheme_current(palette, carry)):
+        _write_text_preserve_mode(user_scheme, jetbrains.build_user_scheme(palette, carry))
     _write_text_preserve_mode(jb.laf, jetbrains.select("laf", jetbrains.THEME_ID, laf_text))
     _write_text_preserve_mode(jb.scheme_selection, jetbrains.select("scheme", name, selection_text))
     actions.append(f"selected the {palette.name} UI theme and editor scheme {user_scheme}")
@@ -564,10 +577,11 @@ def _install_jetbrains(palette: Palette, jb: JetBrainsPaths, receipt: dict) -> l
     _write_text_preserve_mode(jb.repository, jetbrains.build_update_repository(palette, jb.jar.as_uri()))
     sources_text, host = _read(jb.update_sources), jb.repository.as_uri()
     current = jetbrains.update_source(sources_text)
-    if current != host and "previous_update_source" not in state:
+    if not jb.names_repository(current) and "previous_update_source" not in state:
         state["previous_update_source"] = current
         state["created_update_sources"] = sources_text is None
-    _write_text_preserve_mode(jb.update_sources, jetbrains.set_update_source(host, sources_text))
+    if not jb.names_repository(current):
+        _write_text_preserve_mode(jb.update_sources, jetbrains.set_update_source(host, sources_text))
     actions.append(f"set the plugin's update source to {jb.repository}")
     return actions
 
@@ -598,7 +612,7 @@ def _uninstall_jetbrains(palette: Palette, jb: JetBrainsPaths, receipt: dict, gu
         user_scheme.unlink()
         actions.append(f"removed IntelliJ scheme {user_scheme}")
     sources_text = _read(jb.update_sources)
-    if jetbrains.update_source(sources_text) == jb.repository.as_uri():
+    if jb.names_repository(jetbrains.update_source(sources_text)):
         restored = jetbrains.set_update_source(state.get("previous_update_source"), sources_text)
         if state.get("created_update_sources") and not jetbrains.has_update_sources(restored):
             jb.update_sources.unlink()
@@ -766,7 +780,7 @@ def uninstall(palette: Palette, paths: HostPaths | None = None, *, dry_run: bool
 
 
 def _idea_colors_current(scheme: Path, palette: Palette) -> bool:
-    text = scheme.read_text(encoding="utf-8")
+    text = jetbrains.resolve_partial_scheme(palette, scheme.read_text(encoding="utf-8"))
     return ET.canonicalize(text, strip_text=True) == ET.canonicalize(
         update_idea_icls(text, palette), strip_text=True
     )
@@ -833,6 +847,13 @@ def audit(palette: Palette, paths: HostPaths | None = None) -> dict[str, object]
     }
 
 
+def _user_scheme_current(palette: Palette, text: str) -> bool:
+    """Whether the user scheme shows the palette, as written or as the IDE re-saved it."""
+    text = jetbrains.resolve_partial_scheme(palette, text)
+    return ET.canonicalize(text, strip_text=True) == ET.canonicalize(
+        jetbrains.build_user_scheme(palette, text), strip_text=True)
+
+
 def _audit_jetbrains(palette: Palette, jb: JetBrainsPaths | None) -> dict[str, object]:
     if jb is None:
         return {"jetbrains_plugin": None, "jetbrains_selected": None, "jetbrains_scheme_current": None,
@@ -843,9 +864,8 @@ def _audit_jetbrains(palette: Palette, jb: JetBrainsPaths | None) -> dict[str, o
         "jetbrains_plugin": jb.jar.is_file() and jb.jar.read_bytes() == jetbrains.build_plugin_jar(palette),
         "jetbrains_selected": jetbrains.selected("laf", _read(jb.laf)) == jetbrains.THEME_ID
                               and jetbrains.selected("scheme", _read(jb.scheme_selection)) == name,
-        "jetbrains_scheme_current": scheme is not None and ET.canonicalize(scheme, strip_text=True)
-                                    == ET.canonicalize(jetbrains.build_user_scheme(palette, scheme), strip_text=True),
-        "jetbrains_update_source": jetbrains.update_source(_read(jb.update_sources)) == jb.repository.as_uri()
+        "jetbrains_scheme_current": scheme is not None and _user_scheme_current(palette, scheme),
+        "jetbrains_update_source": jb.names_repository(jetbrains.update_source(_read(jb.update_sources)))
                                    and _read(jb.repository)
                                    == jetbrains.build_update_repository(palette, jb.jar.as_uri()),
     }
