@@ -117,6 +117,45 @@ def srgb_to_oklch(value: str) -> tuple[float, float, float]:
     return l_val, chroma, hue
 
 
+def _oklch_to_srgb(lightness: float, chroma: float, hue: float) -> tuple[float, float, float]:
+    """Convert OKLCH into gamma-encoded sRGB channels in 0..1, unclipped."""
+    a_val, b_val = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+    l_ = (lightness + 0.3963377774 * a_val + 0.2158037573 * b_val) ** 3
+    m_ = (lightness - 0.1055613458 * a_val - 0.0638541728 * b_val) ** 3
+    s_ = (lightness - 0.0894841775 * a_val - 1.2914855480 * b_val) ** 3
+    linear = (
+        4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+        -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+        -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_,
+    )
+    encode = lambda c: 12.92 * c if c <= 0.0031308 else 1.055 * math.copysign(abs(c) ** (1 / 2.4), c) - 0.055
+    return tuple(encode(c) for c in linear)  # type: ignore[return-value]
+
+
+def oklch_to_hex(lightness: float, chroma: float, hue: float) -> str:
+    """Convert OKLCH into `#RRGGBB`, clipping channels that fall outside sRGB."""
+    return rgb_to_hex(*(round(min(1.0, max(0.0, c)) * 255) for c in _oklch_to_srgb(lightness, chroma, hue)))
+
+
+def max_srgb_chroma(lightness: float, hue: float) -> float:
+    """Largest OKLCH chroma that sRGB can show at this lightness and hue."""
+    lo, hi = 0.0, 0.4
+    for _ in range(32):
+        mid = (lo + hi) / 2
+        if all(-1e-9 <= c <= 1 + 1e-9 for c in _oklch_to_srgb(lightness, mid, hue)):
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def relative_chroma(value: str) -> float:
+    """Chroma as a share of the most sRGB allows at the color's lightness and hue: 0 is gray."""
+    lightness, chroma, hue = srgb_to_oklch(value)
+    limit = max_srgb_chroma(lightness, hue)
+    return chroma / limit if limit > 0 else 0.0
+
+
 def delta_e_ok(a: str, b: str) -> float:
     """Perceptual OKLab Euclidean distance scaled by 100 (JND ~ 2.0)."""
     la, aa, ba = srgb_to_oklab(a)

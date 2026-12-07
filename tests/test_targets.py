@@ -11,7 +11,7 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
-from facet_dusk.color import hex_to_rgb, rgb_csv, rgb_to_hex, srgb_to_oklch
+from facet_dusk.color import hex_to_rgb, relative_chroma, rgb_csv, rgb_to_hex, srgb_to_oklch
 from facet_dusk.palette import Palette
 from facet_dusk.targets import build_all, update_idea_icls
 
@@ -144,7 +144,7 @@ class BuildTargetsTests(unittest.TestCase):
         self.assertNotIn(self.palette.version, json.dumps(theme), "installed bytes must not change per release")
 
         # Every UI reference resolves, and every color stays cool: derived ramps may mix
-        # palette colors, but nothing may drift into the warm band or touch pure white.
+        # palette colors, but nothing may drift into the warm band, turn gray, or approach white.
         names = set(theme["colors"])
         colors: list[tuple[str, str]] = []
         def walk(node, path):
@@ -152,10 +152,17 @@ class BuildTargetsTests(unittest.TestCase):
                 for key, value in node.items():
                     walk(value, f"{path}.{key}")
             elif isinstance(node, str):
-                if node.startswith("#"):
-                    colors.append((path, node))
+                border = re.fullmatch(r"\d+,\d+,\d+,\d+,(#[0-9A-Fa-f]{6,8})", node)
+                if node.startswith("#") or border:
+                    colors.append((path, border.group(1) if border else node))
                 else:
                     self.assertIn(node, names, f"{path} references an unknown color")
+        # Chrome that Islands colors with literal values, and badge dots no bundled theme sets.
+        for key in ("Window.undecorated.border", "TrialWidget.Default.borderColor", "IconBadge.errorBackground",
+                    "IconBadge.warningBackground"):
+            self.assertIn(key, theme["ui"])
+        # ExperimentalDark's own step names, which Islands Dark inherits, resolve to Facet Dusk too.
+        self.assertTrue({"Gray6", "Gray14", "Red7", "Yellow6"} <= names)
         walk(theme["colors"], "colors")
         walk(theme["ui"], "ui")
         walk(theme["icons"]["ColorPalette"], "icons")
@@ -168,6 +175,10 @@ class BuildTargetsTests(unittest.TestCase):
             lightness, chroma, hue = srgb_to_oklch(hex_color)
             self.assertFalse(chroma > 0.02 and 20 <= hue <= 140, f"{path} {value} is warm")
             self.assertLess(max(hex_to_rgb(hex_color)), 255, f"{path} {value} is pure white")
+            self.assertLessEqual(lightness, 0.85, f"{path} {value} is near-white")
+            # Tones dark enough to read as black are exempt; everything lighter keeps a clear hue.
+            if lightness >= 0.2:
+                self.assertGreaterEqual(relative_chroma(hex_color), 0.25, f"{path} {value} is gray")
 
     def _check_bash_syntax(self, out: Path) -> None:
         for script in (

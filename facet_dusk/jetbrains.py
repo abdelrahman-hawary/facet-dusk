@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import quoteattr
 import zipfile
 
-from facet_dusk.color import mix_srgb
+from facet_dusk.color import max_srgb_chroma, mix_srgb, oklch_to_hex, srgb_to_oklch
 from facet_dusk.palette import Palette
 
 THEME_ID = "FacetDusk"
@@ -40,9 +40,89 @@ RAMP_FAMILIES = {
     "teal": "aqua",
 }
 # Share of the family color mixed into the canvas for the dark half of a ramp; step 100 is the
-# normal tier and 110 the bright tier, and higher steps tint toward text_intense.
+# normal tier and 110 the bright tier. Higher steps lighten the bright tier at its own hue,
+# covering this share of the way to text_intense's lightness, so they stay saturated: mixing in
+# the periwinkle text tone would turn greens and teals gray.
 DARK_WEIGHTS = (0.08, 0.12, 0.17, 0.24, 0.32, 0.42, 0.50, 0.58, 0.78)
 LIGHT_WEIGHTS = (0.25, 0.45, 0.65, 0.80, 0.90)
+# ExperimentalDark, which Islands Dark extends, names its own steps (Gray1 .. Gray14, Blue1 ..).
+# Keys that Islands inherits unchanged resolve through those names, so each name takes the
+# Facet Dusk ramp step nearest it in stock lightness, in index order.
+EXPERIMENTAL_STEPS = {
+    "Gray": (20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 130, 140, 150, 160),
+    "Blue": (40, 50, 60, 70, 80, 80, 90, 90, 100, 100, 110, 130, 140),
+    "Green": (40, 40, 60, 70, 80, 90, 100, 100, 110, 120, 140, 150),
+    "Orange": (40, 60, 70, 80, 90, 100, 100, 110, 120, 130, 140),
+    "Purple": (30, 40, 40, 60, 70, 70, 80, 90, 100, 110, 120, 130),
+    "Red": (30, 40, 50, 60, 70, 80, 90, 90, 100, 120, 130, 150),
+    "Teal": (40, 40, 50, 70, 70, 80, 90, 100, 110, 120, 130, 140),
+    "Yellow": (40, 60, 80, 90, 100, 110, 120, 130, 140, 150, 160),
+}
+# Islands Dark sets these keys to literal stock colors, which bypass the named colors, so the
+# window frame, the trial button and similar chrome would stay gray. Each entry names the step
+# Islands' own value matches, as `name`, `name/alpha` (hex alpha kept from Islands), or
+# `insets,name` for borders.
+ISLANDS_LITERALS = {
+    "Window.undecorated.border": "1,1,1,1,gray-60",  # one step quieter than Islands: the frame sits on black
+    "ComboPopup.border": "1,1,1,1,gray-60",
+    **{f"TrialWidget.Default.{k}": v for k, v in (
+        ("background", "gray-30"), ("hoverBackground", "gray-40"), ("borderColor", "gray-110"),
+        ("hoverBorderColor", "gray-110"), ("foreground", "gray-130"), ("hoverForeground", "gray-130"))},
+    **{f"TrialWidget.Progress.{k}": v for k, v in (
+        ("background", "gray-30"), ("hoverBackground", "gray-30"), ("borderColor", "gray-80"),
+        ("hoverBorderColor", "gray-80"), ("foreground", "gray-90"), ("hoverForeground", "gray-90"))},
+    "Badge.disabledBackground": "transparent-white-40",
+    "Badge.disabledForeground": "white/66",
+    "Badge.graySecondaryBackground": "transparent-white-40",
+    "Badge.graySecondaryForeground": "white/CC",
+    "DragAndDrop.areaBackground": "transparent-white-10",
+    **{f"Ide.Shadow.{side}{n}Color": ("transparent" if n == 0 else "transparent-black-30")
+       for side in ("top", "bottom", "left", "right", "topLeft", "topRight", "bottomLeft", "bottomRight") for n in (0, 1)},
+    **{f"Notification.Shadow.{side}{n}Color": ("transparent" if n == 0 else "black/10")
+       for side in ("top", "bottom", "left", "right", "topLeft", "topRight", "bottomLeft", "bottomRight") for n in (0, 1)},
+    "Lesson.shortcutBackground": "gray-60",
+    "LineProfiler.IgnoredLine.foreground": "gray-80",
+    "LineProfiler.IgnoredLine.labelBackground": "transparent-white-40",
+    "LineProfiler.Line.foreground": "gray-100",
+    "LineProfiler.Line.hoverBackground": "transparent-white-40",
+    "LineProfiler.Line.labelBackground": "transparent-white-20",
+    "ManagedIdeBadgeBackground": "gray-40",
+    "ManagedIdeBadgeBackgroundHover": "gray-50",
+    "ManagedIdeBadgeBorder": "gray-60",
+    "ManagedIdeMenuItemHover": "gray-50",
+    "NuGet.section.background": "gray-20",
+    "NuGet.section.hoverBackground": "gray-30",
+    "PresentationAssistant.Pale.Popup.border": "gray-40",
+    "PresentationAssistant.Pale.PopupBackground": "gray-40",
+    "PresentationAssistant.Pale.keymapLabel": "gray-90",
+    "Recap.cardBackground": "gray-20",
+    "Recap.cardBorderColor": "gray-20",
+    "Recap.cardFooterForeground": "gray-90",
+    "Recap.cardHeaderLinkBackground": "gray-30",
+    "Recap.cardHeaderSubtitle": "gray-90",
+    "Recap.cardHeaderTitle": "gray-150",
+    "Recap.chroniclesBackground": "gray-30",
+    "Recap.chroniclesBackgroundHovered": "gray-40",
+    "Recap.chroniclesBorderColor": "gray-30",
+    "Recap.chroniclesForeground": "gray-140",
+    "Recap.chroniclesForegroundGreyed": "gray-90",
+    "Recap.errorForeground": "gray-140",
+    "Recap.ijnext": "purple-60",
+    "Review.ChatItem.Hover": "gray-70/33",
+    "RunWidget.hoverBackground": "black/19",
+    "RunWidget.pressedBackground": "black/28",
+    "VersionControl.Log.Commit.Reference.foreground": "gray-80",
+    "VersionControl.Log.Commit.hoveredBackground": "white/ED",
+    "VersionControl.Log.Commit.unmatchedForeground": "gray-80",
+    "VersionControl.MarkerPopup.borderColor": "gray-50",
+    "WelcomeScreen.Projects.actions.background": "gray-30",
+    # Not set by any bundled theme: IntelliJ falls back to stock red and amber badge dots.
+    "IconBadge.errorBackground": "red-100",
+    "IconBadge.warningBackground": "yellow-100",
+    "IconBadge.successBackground": "green-100",
+    "IconBadge.infoBackground": "blue-100",
+    "IconBadge.newUiBackground": "blue-100",
+}
 
 # IntelliJ project gradients (welcome screen, toolbar tint): name -> family.
 GRADIENTS = {
@@ -71,11 +151,16 @@ def neutral_ramp(palette: Palette) -> dict[int, str]:
 def family_ramp(palette: Palette, family: str) -> dict[int, str]:
     tiers = palette.families[family]
     canvas = palette.foundation["canvas"]
-    intense = palette.foundation["text_intense"]
+    top = srgb_to_oklch(palette.foundation["text_intense"])[0]
     ramp = {step: mix_srgb(tiers["normal"], canvas, w) for step, w in zip(STEPS, DARK_WEIGHTS)}
     ramp[100] = tiers["normal"]
     ramp[110] = tiers["bright"]
-    ramp.update({step: mix_srgb(intense, tiers["bright"], w) for step, w in zip(STEPS[11:], LIGHT_WEIGHTS)})
+    lightness, chroma, hue = srgb_to_oklch(tiers["bright"])
+    share = chroma / max_srgb_chroma(lightness, hue)
+    for step, w in zip(STEPS[11:], LIGHT_WEIGHTS):
+        light = lightness + w * (top - lightness)
+        # Keep the bright tier's share of the gamut, never more chroma than the bright tier itself.
+        ramp[step] = oklch_to_hex(light, min(chroma, share * max_srgb_chroma(light, hue)), hue)
     return ramp
 
 
@@ -97,6 +182,9 @@ def build_named_colors(palette: Palette) -> dict[str, str]:
         colors[f"transparent-white-{idx}0"] = _alpha(f["text_intense"], alpha)
     for idx, alpha in enumerate(("08", "12", "20", "30", "45"), start=1):
         colors[f"transparent-black-{idx}0"] = _alpha(f["canvas"], alpha)
+    for prefix, steps in EXPERIMENTAL_STEPS.items():
+        for idx, step in enumerate(steps, start=1):
+            colors[f"{prefix}{idx}"] = colors[f"{prefix.lower()}-{step}"]
     colors.update({
         "white": f["text_intense"],
         "black": f["canvas"],
@@ -124,6 +212,16 @@ def build_named_colors(palette: Palette) -> dict[str, str]:
         colors[f"grad-{name}-a1-secondary"] = mix_srgb(normal, canvas, 0.18)
         colors[f"grad-{name}-bg"] = mix_srgb(normal, canvas, 0.12)
     return colors
+
+
+def _literal(spec: str, colors: dict[str, str]) -> str:
+    """Resolve an ISLANDS_LITERALS entry. Plain names stay references for IntelliJ to resolve."""
+    insets, _, ref = spec.rpartition(",")
+    name, _, alpha = ref.partition("/")
+    if not insets and not alpha:
+        return name
+    value = colors[name][:7] + alpha if alpha else colors[name]
+    return f"{insets},{value}" if insets else value
 
 
 def build_ui_overrides(palette: Palette) -> dict[str, Any]:
@@ -213,6 +311,8 @@ def build_ui_overrides(palette: Palette) -> dict[str, Any]:
             "Transparent.trackColor": _alpha(canvas, "00"), "Transparent.hoverTrackColor": _alpha(canvas, "00"),
         },
     }
+    named = build_named_colors(palette)
+    ui.update({key: _literal(spec, named) for key, spec in ISLANDS_LITERALS.items()})
     for idx, family in enumerate(RECENT_PROJECT_FAMILIES, start=1):
         tiers = fam[family]
         ui[f"RecentProject.Color{idx}.MainToolbarGradientStart"] = mix_srgb(tiers["normal"], canvas, 0.35)

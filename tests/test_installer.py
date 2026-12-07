@@ -136,6 +136,26 @@ class InstallerLifecycleTests(unittest.TestCase):
                 self.assertNotIn("facet-dusk.gitconfig", hp.gitconfig.read_text(encoding="utf-8"))
                 self.assertIn("[user]", hp.gitconfig.read_text(encoding="utf-8"))
 
+    def test_uninstall_removes_only_the_files_install_created(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="facet-dusk-created-") as tmp:
+            root = Path(tmp)
+            hp = self._make_host(root)
+            for rc in (hp.inputrc, hp.gitconfig, hp.tmux_conf):
+                rc.unlink()
+            hp.tmux_conf.parent.rmdir()
+            with mock.patch.dict(os.environ, self._env(root, hp)):
+                install(self.palette, hp)
+                for rc in (hp.inputrc, hp.gitconfig, hp.tmux_conf):
+                    self.assertTrue(rc.is_file(), rc)
+                # A line the owner adds after install keeps that file.
+                with hp.tmux_conf.open("a", encoding="utf-8") as conf:
+                    conf.write("set -g mouse on\n")
+                uninstall(self.palette, hp)
+            self.assertFalse(hp.inputrc.exists())
+            self.assertFalse(hp.gitconfig.exists())
+            self.assertEqual(hp.tmux_conf.read_text(encoding="utf-8").strip(), "set -g mouse on")
+            self.assertIn("alias ll='ls -la'", hp.bashrc.read_text(encoding="utf-8"))
+
     def _env(self, root: Path, hp: HostPaths) -> dict[str, str]:
         return {
             "HOME": str(root),

@@ -2,6 +2,23 @@
 
 Facet Dusk versions follow `YYYY.MM.N`. The build number counts official releases.
 
+## 2026.12.3 · Build 5
+
+### Palette
+
+- Replaced the silver text ramp with periwinkle at a single hue, ordered by lightness. Body text measures 10.8:1 on black and uses 73% of the sRGB chroma available at its lightness, up from 43%. The bold tone drops from 15.8:1 to 12.5:1, and no color is lighter than OKLCH L 0.85, so nothing reads as white or near-white.
+- Moved surfaces, borders and the gutter from gray-violet to deep indigo. The current-match text changed from a glacial near-white to a vivid sky cyan, at 13.4:1 on black and 7.2:1 on its band.
+- Rebalanced the accents to one lightness band. Every normal tier sits between OKLCH L 0.65 and 0.70, at 6.5–8.4:1 on black (6.4–12.0:1 before), so mint, aqua and cyan no longer outshine violet and magenta. Bright tiers measure 8.3–10.4:1 (8.0–14.4:1 before), and the lightest accent drops from L 0.855 to 0.760.
+- Each normal tier keeps at least 88% of its hue's sRGB chroma, except magenta and amethyst, which stop at the 0.215 neon cap. Emerald stays at hue 147, clear of lime. The closest pair of normal tiers is ΔE 9.0 apart (8.9 before).
+
+### Tests and integrations
+
+- The tests measure chroma as a share of the sRGB gamut, so the gray floor means the same for a dark surface and for light text. They fail on any gray, silver, near-white or warm color in the palette or the generated IntelliJ theme, hold the normal tiers within 0.05 lightness of each other, and keep ANSI 7, 8 and 15 periwinkle.
+- IntelliJ: the light end of each accent ramp is now lightened at the family's own hue. Mixing in the periwinkle text tone would have turned greens and teals gray.
+- IntelliJ: recolored 87 keys that Islands Dark sets to literal stock colors, which had stayed gray or amber, including the window frame, the trial button in the toolbar, shadows and badges. Also mapped the 97 step names Islands inherits from ExperimentalDark (`Gray1` to `Gray14`, `Red7` and so on) onto Facet Dusk ramps, and colored the five icon badge dots, which no bundled theme sets.
+- Uninstall now removes `~/.inputrc`, `~/.gitconfig` and the tmux config file when install created them and nothing but its own seed is left. A file you added lines to stays.
+- Recaptured both screenshots with grayscale antialiasing and audited every pixel. Apart from glyph edges that blend a palette color into its background, no pixel in the terminal render is gray, near-white or warm. The IntelliJ render has none either, except 137 pixels of white letters that no theme can recolor: the IntelliJ logo, the project avatar's initial and the `TS` file badge.
+
 ## 2026.12.2 · Build 4
 
 ### Palette

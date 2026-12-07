@@ -4,36 +4,36 @@
   "id": "facet-dusk",
   "families": {
     "magenta": {
-      "normal": "#F648A5",
-      "bright": "#FD6EB0"
+      "normal": "#F551A3",
+      "bright": "#FA75B2"
     },
     "amethyst": {
-      "normal": "#DA5DED",
-      "bright": "#E877F9"
+      "normal": "#CE63EC",
+      "bright": "#DD7FF8"
     },
     "violet": {
-      "normal": "#9877FC",
-      "bright": "#A891FD"
+      "normal": "#A07EFB",
+      "bright": "#AE97FA"
     },
     "sapphire": {
-      "normal": "#4F94F9",
-      "bright": "#69A9FD"
+      "normal": "#558BFB",
+      "bright": "#77A2F5"
     },
     "cyan": {
-      "normal": "#23BBF8",
-      "bright": "#5CCDFD"
+      "normal": "#28AAEA",
+      "bright": "#4DBDFA"
     },
     "aqua": {
-      "normal": "#15CFCF",
-      "bright": "#1BE4DF"
+      "normal": "#21A3AD",
+      "bright": "#1AB8C3"
     },
     "mint": {
-      "normal": "#22DEA1",
-      "bright": "#43F1AD"
+      "normal": "#21B98E",
+      "bright": "#34CDA0"
     },
     "emerald": {
-      "normal": "#29CA59",
-      "bright": "#3ADF61"
+      "normal": "#16AE43",
+      "bright": "#2BC050"
     }
   },
   "foundation": {
@@ -42,68 +42,68 @@
       "purpose": "Pure-black terminal and editor background"
     },
     "surface_dim": {
-      "hex": "#0D0D19",
-      "purpose": "Chrome and secondary panels"
+      "hex": "#0C0D20",
+      "purpose": "Deep indigo chrome and secondary panels"
     },
     "surface": {
-      "hex": "#161525",
-      "purpose": "Elevated overlays, active line, the active tmux window"
+      "hex": "#14152E",
+      "purpose": "Elevated indigo overlays, active line, the active tmux window"
     },
     "surface_hover": {
-      "hex": "#1F1E32",
+      "hex": "#1C1E3C",
       "purpose": "Hover state on rows, buttons, and list items"
     },
     "selection": {
-      "hex": "#342361",
+      "hex": "#32215E",
       "purpose": "Violet text and item selection background"
     },
     "search": {
-      "hex": "#0F2A52",
+      "hex": "#0C2048",
       "purpose": "Sapphire secondary search-match background"
     },
     "search_current": {
-      "hex": "#0D515C",
+      "hex": "#124049",
       "purpose": "Deep cyan band for the active match in grep, ripgrep, less, and editors"
     },
     "text_match": {
-      "hex": "#B4F3FD",
-      "purpose": "Glacial cyan text on the active search band"
+      "hex": "#5FDFF6",
+      "purpose": "Vivid sky-cyan text on the active search band"
     },
     "border_subtle": {
-      "hex": "#1C1C2C",
+      "hex": "#1A1C37",
       "purpose": "Indent guides, wrap guides, quiet hairlines"
     },
     "border": {
-      "hex": "#2C2B42",
+      "hex": "#292B54",
       "purpose": "Quiet pane and panel dividers; ANSI 0 so black backgrounds read as a raised panel"
     },
     "frame": {
-      "hex": "#6D54B7",
+      "hex": "#7349D3",
       "purpose": "Structural violet for focus, the active pane border, and UI component outlines"
     },
     "gutter": {
-      "hex": "#8282A7",
+      "hex": "#787EBB",
       "purpose": "Line numbers in editors and bat"
     },
     "text_disabled": {
-      "hex": "#565672",
+      "hex": "#4F5393",
       "purpose": "Disabled controls and invisible-whitespace markers"
     },
     "text_muted": {
-      "hex": "#8284A6",
-      "purpose": "Comments, separators, hints (ANSI 8)"
+      "hex": "#777DC0",
+      "purpose": "Slate-periwinkle comments, separators, hints (ANSI 8)"
     },
     "text_secondary": {
-      "hex": "#A0A4C3",
-      "purpose": "Operators, punctuation, Git headers, inactive tmux windows"
+      "hex": "#939AD7",
+      "purpose": "Periwinkle operators, punctuation, Git headers, inactive tmux windows"
     },
     "text_primary": {
-      "hex": "#BCC1DD",
-      "purpose": "Cool silver body text for terminals, consoles, and editors (ANSI 7); kept below glare on black"
+      "hex": "#B0B7ED",
+      "purpose": "Periwinkle body text for terminals, consoles, and editors (ANSI 7): clearly tinted, never silver or white"
     },
     "text_intense": {
-      "hex": "#D9DFF4",
-      "purpose": "Bold and selected text, active titles (ANSI 15); the lightest tone, used sparingly"
+      "hex": "#C1C4FA",
+      "purpose": "Bold and selected text, active titles (ANSI 15); the lightest periwinkle, used sparingly and never near-white"
     }
   },
   "ansi": [

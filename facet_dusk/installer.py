@@ -252,6 +252,10 @@ def _check_generated_asset(path: Path) -> None:
                 raise ValueError(f"Existing theme belongs to another configuration: {path}")
 
 
+# A new ~/.inputrc starts by including the system file, so Readline keeps its distribution defaults.
+INPUTRC_SEED = "$include /etc/inputrc\n"
+
+
 def _profile_receipt(hp: HostPaths) -> tuple[Path, dict]:
     path = hp.target_dir / "profile.json"
     if path.is_symlink() or hp.target_dir.is_symlink():
@@ -396,10 +400,15 @@ def install(
             (hp.target_dir / "bin" / "facet-dusk-palette").chmod(0o755)
             actions.append(f"deployed {len(RUNTIME_REL_PATHS)} runtime files to {hp.target_dir}")
 
+            # Uninstall removes the files and folders recorded here once only their seed remains.
+            created = receipt.setdefault("created", [])
+            def note_created(path: Path) -> None:
+                created.extend(str(p) for p in (path.parent, path) if not p.exists() and str(p) not in created)
             for path, body in _hooks(hp).items():
+                note_created(path)
                 before = path.read_text(encoding="utf-8") if path.exists() else ""
                 if path == hp.inputrc and not path.exists() and Path("/etc/inputrc").is_file():
-                    before = "$include /etc/inputrc\n"
+                    before = INPUTRC_SEED
                 _write_text_preserve_mode(path, apply_managed_block(before, body))
                 actions.append(f"updated managed block in {path}")
 
@@ -421,6 +430,7 @@ def install(
                 )
                 existing_includes = []
             if git_include not in existing_includes:
+                note_created(hp.gitconfig)
                 hp.gitconfig.parent.mkdir(parents=True, exist_ok=True)
                 subprocess.run(
                     ["git", "config", "--file", str(hp.gitconfig), "--add", "include.path", git_include],
@@ -663,6 +673,20 @@ def uninstall(palette: Palette, paths: HostPaths | None = None, *, dry_run: bool
                     check=True,
                 )
                 actions.append(f"removed git include.path from {hp.gitconfig}")
+
+        # Files and folders install created go too, but only managed paths, and a file only when
+        # nothing but its seed is left, so anything added since keeps it.
+        managed = (hp.bashrc, hp.inputrc, hp.tmux_conf, hp.gitconfig)
+        allowed = {str(p) for p in managed} | {str(p.parent) for p in managed}
+        for name in reversed(receipt.get("created", [])):
+            path = Path(name)
+            if name not in allowed or path.is_symlink():
+                continue
+            if path.is_file() and path.read_text(encoding="utf-8").strip() in ("", INPUTRC_SEED.strip()):
+                path.unlink()
+                actions.append(f"removed {path}, which install created")
+            elif path.is_dir() and not any(path.iterdir()):
+                path.rmdir()
 
         link_path = hp.local_bin / "facet-dusk-palette"
         if _owned_link(link_path, hp.target_dir / "bin/facet-dusk-palette"):

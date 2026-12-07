@@ -1,6 +1,6 @@
 # Facet Dusk
 
-A cool dark color system for terminals and editors. Eight saturated accents (cyan, aqua, sapphire, amethyst, violet, magenta, mint and emerald) sit on a pure-black canvas, each tuned close to the sRGB chroma limit for its hue and lightness. Each color has one job: emerald marks additions and success, magenta marks deletions and errors, amethyst marks warnings and edits, cyan marks search and paths, and violet is the interface accent. Body text is a cool silver at about 12:1, comfortably readable without the glare of near-white on black, and bright tones keep their saturation instead of fading to pastel. The palette has no orange, amber, yellow, flat gray, pastel or pure white; tests enforce the hue band, chroma floors and ceilings, and contrast targets.
+A cool dark color system for terminals and editors. Eight deep, saturated accents (cyan, aqua, sapphire, amethyst, violet, magenta, mint and emerald) sit on a pure-black canvas at one balanced lightness, so no family outshines another, and each is tuned close to the sRGB chroma limit for its hue. Each color has one job: emerald marks additions and success, magenta marks deletions and errors, amethyst marks warnings and edits, cyan marks search and paths, and violet is the interface accent. Text is periwinkle rather than silver: body text measures about 11:1 on black, and every text tone, surface and border keeps a clear cool hue. The palette has no gray, silver, white or near-white, and no orange, amber or yellow. Tests enforce the hue band, chroma floors measured against the sRGB gamut, a lightness ceiling and the contrast targets, and the screenshots below were checked pixel by pixel.
 
 ![The two-line prompt with bat, a Git diff, ripgrep, fastfetch, jq and a failed command, in tmux on Konsole](docs/images/terminal.png)
 
@@ -68,13 +68,13 @@ Set `FACET_DUSK_DISABLE=1` before sourcing Bash to opt out. These variables adju
 | `FACET_DUSK_DURATION_MIN=N` | Show durations from N seconds (default 2). |
 | `FACET_DUSK_PATH_DEPTH=N` | Keep N trailing path segments, below the repository root inside Git (default 3). |
 
-IntelliJ IDEA 2026.3 warns at startup about any plugin whose update source it can't identify. The installer names a local plugin repository, `~/.config/facet-dusk/jetbrains/updatePlugins.xml`, as the theme plugin's source, so the warning doesn't appear and updates still come from the installer. Facet Dusk never uses JetBrains Marketplace as the source, because anyone could publish a plugin there under the same id. The source setting stays on this machine, but if Settings Sync is on, IntelliJ may sync the theme selection to your other installations.
+IntelliJ IDEA 2026.3 warns at startup about any plugin whose update source it can't identify. The installer names a local plugin repository, `~/.config/facet-dusk/jetbrains/updatePlugins.xml`, as the theme plugin's source, so the warning doesn't appear and updates still come from the installer. Facet Dusk never uses JetBrains Marketplace as the source, because anyone could publish a plugin there under the same id. The source setting stays on this machine, but if Settings Sync is on, IntelliJ may sync the theme selection to your other installations. A few letters stay white because no theme can reach them: the IntelliJ logo, the initial on a project avatar, which IntelliJ draws in code, and letters on some stock icons, such as the `TS` on a TypeScript file badge, which use the SVG keyword `white` while IntelliJ recolors only hex values.
 
 ```bash
 python3 -B -m facet_dusk uninstall
 ```
 
-Removal clears managed includes and runtime files. It restores the previous Konsole default if Facet Dusk is still selected, and retains a profile you subsequently customized. With IntelliJ closed, it removes the theme plugin and its local repository and restores the previous UI theme, editor scheme and update source. An `--idea-scheme` edit and the Zed export remain yours.
+Removal clears managed includes and runtime files, and deletes a dotfile that install created, such as a new `~/.inputrc`, unless you added lines to it. It restores the previous Konsole default if Facet Dusk is still selected, and retains a profile you subsequently customized. With IntelliJ closed, it removes the theme plugin and its local repository and restores the previous UI theme, editor scheme and update source. An `--idea-scheme` edit and the Zed export remain yours.
 
 ## Verify and develop
 
