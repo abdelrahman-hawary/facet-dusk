@@ -13,7 +13,7 @@ import unittest
 
 from facet_dusk.color import bg_truecolor, fg_truecolor
 from facet_dusk.palette import Palette
-from facet_dusk.targets import build_all
+from facet_dusk.targets import build_all, sgr_param
 
 ANSI_ESCAPE_RE = re.compile(rb"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 
@@ -62,8 +62,10 @@ class LiveCliVerificationTests(unittest.TestCase):
             bat_cfg = root / "batcfg"
             (bat_cfg / "themes").mkdir(parents=True)
             shutil.copyfile(dist / "bat" / f"{self.palette.slug}.tmTheme", bat_cfg / "themes" / f"{self.palette.slug}.tmTheme")
-            bat_env = dict(os.environ, BAT_CONFIG_DIR=str(bat_cfg), BAT_CACHE_PATH=str(root / "batcache"))
-            bat_env.pop("BAT_THEME", None)
+            bat_env = {k: v for k, v in os.environ.items()
+                       if not k.startswith(("_FACET_DUSK", "FACET_DUSK", "JQ_COLORS", "LS_COLORS", "GREP_COLORS",
+                                            "LESS_TERMCAP", "BAT_", "RIPGREP_"))}
+            bat_env.update(BAT_CONFIG_DIR=str(bat_cfg), BAT_CACHE_PATH=str(root / "batcache"))
             subprocess.run(["bat", "cache", "--build"], env=bat_env, cwd="/", check=True, capture_output=True)
 
             sh_src = shlex.quote(str(dist / "bash" / "facet-dusk.sh"))
@@ -71,7 +73,11 @@ class LiveCliVerificationTests(unittest.TestCase):
             pal_bin = shlex.quote(str(dist / "bin" / "facet-dusk-palette"))
             cmds = (
                 f". {sh_src}\n"
-                "false\n_facet_dusk_prompt\n[[ $? == 1 && $_FACET_DUSK_L1 == *'x 1'* ]] || exit 12\n"
+                "_FACET_DUSK_T0=${EPOCHREALTIME/[.,]/}\nfalse\n_facet_dusk_prompt\n"
+                "[[ $? == 1 && $_FACET_DUSK_L1 == *'✗ 1'* ]] || exit 12\n"
+                "_facet_dusk_prompt\n[[ $_FACET_DUSK_L1 != *'✗'* ]] || exit 13\n"
+                "_FACET_DUSK_T0=${EPOCHREALTIME/[.,]/}\n(exit 130)\n_facet_dusk_prompt\n"
+                "[[ $_FACET_DUSK_L1 == *'✗ 130 INT'* ]] || exit 14\n"
                 "ls --color=always -la\n"
                 "tree -L 1\n"
                 "jq -C . data.json\n"
@@ -98,8 +104,7 @@ class LiveCliVerificationTests(unittest.TestCase):
                 self.assertIn(b"port: number", plain)
                 self.assertIn(b"@Override", plain)
                 self.assertIn(b"ERROR recovered", plain)
-                key_slot = self.palette.ansi_index(self.roles["jq.key"])
-                key_color = 30 + key_slot if key_slot < 8 else 82 + key_slot
+                key_color = sgr_param(self.palette, self.roles["jq.key"], "fg", "tc" if colorterm else "256")
                 self.assertIn(f'\x1b[0;{key_color}m"service"'.encode(), raw)
                 if colorterm:
                     grep_band = (fg_truecolor(self.roles["grep.match_fg"]) + ";" + bg_truecolor(self.roles["grep.match_bg"])).encode()
@@ -116,6 +121,19 @@ class LiveCliVerificationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp)
             build_all(self.palette, dist)
+            command = '. "$1"; printf "%s" "$JQ_COLORS"'
+            for inherited, expected_managed in (
+                ({"JQ_COLORS": "0;31"}, False),
+                ({"JQ_COLORS": "0;31", "BAT_THEME": "ansi"}, False),
+                ({"JQ_COLORS": "0;31", "_FACET_DUSK_MANAGED_BAT_THEME": "FacetDusk"}, True),
+            ):
+                env = {k: v for k, v in os.environ.items()
+                       if k not in ("BAT_THEME", "JQ_COLORS") and "FACET_DUSK" not in k}
+                env.update(HOME=tmp, COLORTERM="truecolor", **inherited)
+                actual = subprocess.check_output(
+                    ["bash", "--noprofile", "--norc", "-ic", command, "test", dist / "bash/facet-dusk.sh"],
+                    env=env, stderr=subprocess.DEVNULL, text=True)
+                self.assertEqual(actual != "0;31", expected_managed)
             for theme in ("ansi", "FacetDuskPersonal"):
                 env = dict(os.environ, HOME=tmp, BAT_THEME=theme, COLORTERM="truecolor")
                 env.pop("_FACET_DUSK_MANAGED_BAT_THEME", None)
@@ -179,6 +197,9 @@ class LiveCliVerificationTests(unittest.TestCase):
             self.assertFalse((evil / "pwned").exists())
             self.assertIn("x$(touch pwned)y", text)
             self.assertIn("esc?[31mred", text)
+            # Semantic marks bracket the prompt, the input, and the command output.
+            for mark in (b"\x1b]133;A\x07", b"\x1b]133;B\x07", b"\x1b]133;C\x07"):
+                self.assertIn(mark, out.stdout)
 
     def test_readline_completion_and_multiline(self) -> None:
         with tempfile.TemporaryDirectory(prefix="facet-dusk-rl-") as tmp:
@@ -219,6 +240,37 @@ class LiveCliVerificationTests(unittest.TestCase):
                 run("send-keys", "-l", "'multiline-ok'")
                 run("send-keys", "Enter")
                 wait_for("multiline-ok")
+
+                def prompt_lines() -> list[str]:
+                    return [line for line in run("capture-pane", "-p").splitlines() if "╭─" in line]
+
+                # Local prompts omit user@host; a blank line separates output from the next prompt.
+                self.assertNotIn("@", prompt_lines()[-1])
+                lines = run("capture-pane", "-p").splitlines()
+                last_top = max(i for i, line in enumerate(lines) if "╭─" in line)
+                self.assertEqual(lines[last_top - 1].strip(), "")
+                self.assertEqual(lines[last_top - 2].strip(), "multiline-ok")
+
+                run("send-keys", "-l", "(exit 130)")
+                run("send-keys", "Enter")
+                wait_for("✗ 130 INT")
+                # An empty Enter runs nothing, so the stale failure disappears.
+                run("send-keys", "Enter")
+                for _ in range(40):
+                    if len(prompt_lines()) >= 4:
+                        break
+                    time.sleep(0.05)
+                self.assertNotIn("✗", prompt_lines()[-1])
+
+                run("send-keys", "-l", "export SSH_CONNECTION='192.0.2.1 1 192.0.2.2 22'; clear")
+                run("send-keys", "Enter")
+                for _ in range(40):
+                    top = run("capture-pane", "-p").splitlines()[0]
+                    if "@" in top:
+                        break
+                    time.sleep(0.05)
+                self.assertIn("╭─", top)
+                self.assertIn("@", top)
             finally:
                 subprocess.run(tmux + ["kill-server"], capture_output=True)
 

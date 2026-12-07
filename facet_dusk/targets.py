@@ -16,8 +16,10 @@ from facet_dusk.color import (
     hex_to_rgb,
     nearest_xterm256,
     rgb_csv,
+    srgb_to_oklch,
     wcag_contrast,
 )
+from facet_dusk.jetbrains import PLUGIN_JAR, build_plugin_jar, terminal_attributes, terminal_colors
 from facet_dusk.palette import Palette, REPO_ROOT
 from facet_dusk.zed import build_zed_theme
 
@@ -41,8 +43,6 @@ FILE_GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "log": ("log", "logs", "out"),
 }
-
-IDEA_ANSI_KEYS = ("black", "red", "green", "yellow", "blue", "magenta", "cyan", "white")
 
 
 def sgr_param(palette: Palette, hex_color: str, kind: str, mode: str) -> str:
@@ -108,14 +108,8 @@ def build_grep_colors(palette: Palette, mode: str) -> str:
     )
 
 
-def build_jq_colors(palette: Palette) -> str:
-    """Build palette-slot-based `JQ_COLORS` consistent across truecolor and indexed modes."""
-    def slot_sgr(role: str) -> str:
-        idx = palette.ansi_index(palette.roles[role])
-        if idx is None:
-            raise ValueError(f"{role} must resolve to an ANSI 0..15 slot for JQ_COLORS")
-        return f"0;{30 + idx}" if idx < 8 else f"0;{82 + idx}"
-
+def build_jq_colors(palette: Palette, mode: str) -> str:
+    """Build `JQ_COLORS` (null:false:true:numbers:strings:arrays:objects:keys) from jq roles."""
     order = (
         "jq.null",
         "jq.boolean",
@@ -126,7 +120,7 @@ def build_jq_colors(palette: Palette) -> str:
         "jq.punctuation",
         "jq.key",
     )
-    return ":".join(slot_sgr(r) for r in order)
+    return ":".join("0;" + sgr_param(palette, palette.roles[r], "fg", mode) for r in order)
 
 
 def build_ripgrep_config(palette: Palette, mode: str) -> str:
@@ -175,9 +169,9 @@ def build_bash_colors(palette: Palette) -> str:
             )
         lines.append(f"  FACET_DUSK_LS_COLORS='{build_ls_colors(palette, mode)}'")
         lines.append(f"  FACET_DUSK_GREP_COLORS='{build_grep_colors(palette, mode)}'")
+        lines.append(f"  FACET_DUSK_JQ_COLORS='{build_jq_colors(palette, mode)}'")
         lines.append(f"  FACET_DUSK_RG_CONFIG={'truecolor' if mode == 'tc' else '256'}.rc")
     lines.append("fi")
-    lines.append(f"FACET_DUSK_JQ_COLORS='{build_jq_colors(palette)}'")
     return "\n".join(lines) + "\n"
 
 
@@ -213,7 +207,12 @@ def build_tmtheme(palette: Palette) -> str:
         ),
         ("Comment", "comment, punctuation.definition.comment", c("syntax.comment")),
         ("String", "string, punctuation.definition.string, storage.type.string", c("syntax.string")),
-        ("Regexp", "string.regexp", c("syntax.string")),
+        ("Regexp", "string.regexp", c("syntax.escape")),
+        (
+            "Escape",
+            "constant.character.escape, constant.other.placeholder, string.regexp constant.character.escape",
+            c("syntax.escape"),
+        ),
         ("Number", "constant.numeric", c("syntax.number")),
         (
             "Constant",
@@ -295,7 +294,7 @@ def build_gitconfig(palette: Palette) -> str:
     tier = palette.text_tier
     graph_colors = ",".join(
         palette.families[f][tier[f]]
-        for f in ("sapphire", "emerald", "amethyst", "turquoise", "orchid")
+        for f in ("sapphire", "emerald", "violet", "cyan", "amethyst", "aqua")
     )
     return f"""# {HEADER}
 # Included from ~/.gitconfig via [include]; unrelated Git settings stay untouched.
@@ -355,21 +354,33 @@ def build_tmux_conf(palette: Palette) -> str:
     style = lambda fg, bg=None, extra="": (
         f'"fg={fg}' + (f",bg={bg}" if bg else "") + (f",{extra}" if extra else "") + '"'
     )
+    sep = f"#[fg={c('prompt.sep')}]│"
+    # Conditional branches escape commas as `#,`. The session marker turns into a diamond while
+    # the prefix key is armed, and the mode badge appears only in copy or view mode.
+    left = (
+        f"#{{?client_prefix,#[fg={c('tmux.prefix')}#,bold] ◆,#[fg={c('tmux.session_dot')}] ●}}"
+        f" #[fg={c('tmux.status_fg')}#,bold]#S#[nobold] {sep} "
+    )
+    right = (
+        f"#{{?pane_in_mode,#[fg={c('tmux.mode')}#,bold]#{{s/-mode//:pane_mode}}#[nobold] {sep} ,}}"
+        f"#[fg={c('tmux.right_time')}]%H:%M {sep} #[fg={c('tmux.right_host')}]#h "
+    )
+    window = " #I #W#{?window_zoomed_flag, ↕,} "
     return f"""# {HEADER}
-# {palette.name} theme for tmux.
+# {palette.name} theme for tmux. Appearance only: no key bindings or behavior changes.
 set -g status on
 set -g status-position bottom
 set -g status-justify left
 set -g status-style {style(c('tmux.status_fg'), c('tmux.status_bg'))}
 set -g status-left-length 40
 set -g status-right-length 60
-set -g status-left "#[fg={c('tmux.session_dot')}] ● #[fg={c('tmux.status_fg')}]#S #[fg={c('prompt.sep')}]│ "
-set -g status-right "#[fg={c('tmux.right_time')}]%H:%M #[fg={c('prompt.sep')}]│ #[fg={c('tmux.right_host')}]#H "
+set -g status-left "{left}"
+set -g status-right "{right}"
 
 setw -g window-status-separator ""
-setw -g window-status-format " #I:#W "
+setw -g window-status-format "{window}"
 setw -g window-status-style {style(c('tmux.window_inactive_fg'), c('tmux.status_bg'))}
-setw -g window-status-current-format " #I:#W "
+setw -g window-status-current-format "{window}"
 setw -g window-status-current-style {style(c('tmux.window_active_fg'), c('tmux.window_active_bg'), 'bold')}
 setw -g window-status-activity-style {style(c('tmux.window_activity_fg'), c('tmux.status_bg'))}
 setw -g window-status-bell-style {style(c('tmux.window_bell_fg'), c('tmux.status_bg'))}
@@ -378,6 +389,13 @@ set -g pane-border-style {style(c('tmux.border'))}
 set -g pane-active-border-style {style(c('tmux.border_active'))}
 set -g message-style {style(c('tmux.message_fg'), c('tmux.message_bg'))}
 set -g message-command-style {style(c('tmux.message_fg'), c('tmux.message_bg'))}
+set -g popup-style {style(c('tmux.status_fg'), c('tmux.message_bg'))}
+set -g popup-border-style {style(c('tmux.border'), c('tmux.message_bg'))}
+set -g popup-border-lines rounded
+set -g menu-style {style(c('tmux.status_fg'), c('tmux.message_bg'))}
+set -g menu-selected-style {style(c('selection.fg'), c('selection.bg'))}
+set -g menu-border-style {style(c('tmux.border'), c('tmux.message_bg'))}
+set -g menu-border-lines rounded
 setw -g mode-style {style(c('selection.fg'), c('selection.bg'))}
 setw -g copy-mode-match-style {style(c('search.fg'), c('search.bg'))}
 setw -g copy-mode-current-match-style {style(c('search.current_fg'), c('search.current_bg'))}
@@ -396,6 +414,7 @@ def build_fastfetch_config(palette: Palette) -> str:
   "logo": {{ "type": "none" }},
   "display": {{
     "separator": "  ",
+    "key": {{ "width": 11 }},
     "percent": {{
       "color": {{
         "green": "{tc('status.success')}",
@@ -480,88 +499,35 @@ def update_idea_icls(raw_xml: str, palette: Palette) -> str:
     if attributes is None:
         attributes = ET.SubElement(root, "attributes")
 
-    roles = palette.roles
-    found = palette.foundation
-    foreground = found["text_primary"]
-
-    def set_option(parent: ET.Element, name: str, hex_color: str | None = None) -> ET.Element:
+    def set_option(parent: ET.Element, name: str, value: str | None = None) -> ET.Element:
         node = parent.find(f"./option[@name='{name}']")
         if node is None:
             node = ET.SubElement(parent, "option", name=name)
-        if hex_color is not None:
-            clean = hex_color.removeprefix("#").lower()
-            existing = node.get("value", "")
-            if existing.lower().zfill(6) != clean:
+        if value is not None:
+            clean = value.removeprefix("#").lower()
+            if node.get("value", "").lower().zfill(6) != clean:
                 node.set("value", clean)
         return node
 
-    def set_attr(name: str, **attrs: str) -> None:
+    for name, hex_color in terminal_colors(palette).items():
+        set_option(colors, name, hex_color)
+    keys = {"fg": "FOREGROUND", "bg": "BACKGROUND", "effect": "EFFECT_COLOR"}
+    for name, spec in terminal_attributes(palette).items():
         node = set_option(attributes, name)
         value_el = node.find("value")
         if value_el is None:
             value_el = ET.SubElement(node, "value")
-        for key, hex_color in attrs.items():
-            set_option(value_el, key.upper(), hex_color)
-
-    terminal_colors = {
-        "DEFAULT_BACKGROUND": found["canvas"],
-        "DEFAULT_FOREGROUND": foreground,
-        "BLOCK_BACKGROUND_END": found["canvas"],
-        "BLOCK_BACKGROUND_START": found["surface_dim"],
-        "ERROR_BLOCK_STROKE_COLOR": roles["git.error"],
-        "GENERATE_COMMAND_CARET_COLOR": roles["konsole.cursor"],
-        "GENERATE_COMMAND_PLACEHOLDER_FOREGROUND": found["text_muted"],
-        "HOVERED_BLOCK_BACKGROUND_END": found["surface_dim"],
-        "HOVERED_BLOCK_BACKGROUND_START": found["surface"],
-        "INACTIVE_SELECTED_BLOCK_BACKGROUND": found["surface"],
-        "INACTIVE_SELECTED_BLOCK_STROKE_COLOR": roles["tmux.border"],
-        "PROMPT_SEPARATOR_COLOR": roles["tmux.border"],
-        "SELECTED_BLOCK_BACKGROUND": roles["selection.bg"],
-        "SELECTED_BLOCK_STROKE_COLOR": roles["tmux.border_active"],
-    }
-    for key, hex_color in terminal_colors.items():
-        set_option(colors, f"BLOCK_TERMINAL_{key}", hex_color)
-    set_option(colors, "CONSOLE_BACKGROUND_KEY", found["canvas"])
-
-    for idx, base_key in enumerate(IDEA_ANSI_KEYS):
-        for bright in (False, True):
-            hex_color = palette.ansi[idx + 8 * bright]
-            block_key = base_key.upper() + ("_BRIGHT" if bright else "")
-            set_attr(f"BLOCK_TERMINAL_{block_key}", foreground=hex_color, background=hex_color)
-            console_key = block_key
-            if base_key == "black" and bright:
-                console_key = "DARKGRAY"
-            elif base_key == "white":
-                console_key = "WHITE" if bright else "GRAY"
-            set_attr(f"CONSOLE_{console_key}_OUTPUT", foreground=hex_color, background=hex_color)
-
-    set_attr("BLOCK_TERMINAL_COMMAND", foreground=found["text_intense"])
-    set_attr("BLOCK_TERMINAL_GENERATE_COMMAND_PROMPT_TEXT", foreground=roles["tmux.border_active"])
-    set_attr("BLOCK_TERMINAL_SEARCH_ENTRY", foreground=roles["search.fg"], background=roles["search.bg"])
-    set_attr(
-        "BLOCK_TERMINAL_CURRENT_SEARCH_ENTRY",
-        foreground=roles["search.current_fg"],
-        background=roles["search.current_bg"],
-    )
-    set_attr("CONSOLE_NORMAL_OUTPUT", foreground=foreground)
-    set_attr("CONSOLE_SYSTEM_OUTPUT", foreground=found["text_muted"])
-    set_attr("CONSOLE_ERROR_OUTPUT", foreground=roles["syntax.invalid"])
-    set_attr("CONSOLE_USER_INPUT", foreground=roles["prompt.user"])
-    set_attr("CONSOLE_OUTPUT", background=found["canvas"])
-    set_attr("CONSOLE_RANGE_TO_EXECUTE", effect_color=roles["prompt.ok"])
-    set_attr("TERMINAL_COMMAND_TO_RUN_USING_IDE", background=roles["selection.bg"])
-    set_attr("TERMINAL_CLASS_NAME_LOG_REFERENCE", effect_color=roles["syntax.link"])
-    for level, role in {
-        "ERROR": "syntax.invalid",
-        "INFO": "prompt.ok",
-        "VERBOSE": "files.log",
-        "DEBUG": "files.log",
-        "WARNING": "git.warning",
-    }.items():
-        set_attr(f"LOG_{level}_OUTPUT", foreground=roles[role])
+        for key, xml_key in keys.items():
+            if key in spec:
+                set_option(value_el, xml_key, str(spec[key]))
 
     ET.indent(root, space="  ")
     return ET.tostring(root, encoding="unicode") + ("\n" if raw_xml.endswith("\n") else "")
+
+
+def _oklch_text(hex_color: str) -> str:
+    lightness, chroma, hue = srgb_to_oklch(hex_color)
+    return f"{lightness:.3f} {chroma:.3f} {hue:.0f}"
 
 
 def render_palette_markdown(palette: Palette) -> str:
@@ -570,20 +536,21 @@ def render_palette_markdown(palette: Palette) -> str:
     out: list[str] = [
         f"# {palette.name} — Palette Reference",
         "",
-        f"Generated from `palette/facet-dusk.json`. Contrasts are WCAG 2.1 ratios against `{bg}`.",
+        f"Generated from `palette/facet-dusk.json`. Contrasts are WCAG 2.1 ratios against `{bg}`. "
+        "OKLCH columns list perceived lightness, chroma, and hue in degrees.",
         "",
         "## Chromatic Families",
         "",
-        "| Family | Normal | Contrast | Bright | Contrast | Faint | Contrast |",
-        "|---|---|---|---|---|---|---|",
+        "| Family | Normal | OKLCH | Contrast | Bright | OKLCH | Contrast | Faint | Contrast |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for fam, tiers in palette.families.items():
         n_hex = tiers["normal"]
         b_hex = tiers["bright"]
         f_hex = palette.faint(n_hex)
         out.append(
-            f"| {fam.capitalize()} | `{n_hex}` | {wcag_contrast(n_hex, bg):.2f}:1 | "
-            f"`{b_hex}` | {wcag_contrast(b_hex, bg):.2f}:1 | "
+            f"| {fam.capitalize()} | `{n_hex}` | {_oklch_text(n_hex)} | {wcag_contrast(n_hex, bg):.2f}:1 | "
+            f"`{b_hex}` | {_oklch_text(b_hex)} | {wcag_contrast(b_hex, bg):.2f}:1 | "
             f"`{f_hex}` | {wcag_contrast(f_hex, bg):.2f}:1 |"
         )
 
@@ -591,12 +558,12 @@ def render_palette_markdown(palette: Palette) -> str:
         "",
         "## Foundation Tokens",
         "",
-        "| Token | HEX | Contrast | Purpose |",
-        "|---|---|---|---|",
+        "| Token | HEX | OKLCH | Contrast | Purpose |",
+        "|---|---|---|---|---|",
     ]
     for token, hex_val in palette.foundation.items():
         purpose = palette.foundation_purpose.get(token, "")
-        out.append(f"| `{token}` | `{hex_val}` | {wcag_contrast(hex_val, bg):.2f}:1 | {purpose} |")
+        out.append(f"| `{token}` | `{hex_val}` | {_oklch_text(hex_val)} | {wcag_contrast(hex_val, bg):.2f}:1 | {purpose} |")
 
     out += [
         "",
@@ -680,7 +647,7 @@ def build_all(palette: Palette, out_dir: Path) -> list[Path]:
     written.append(sh_dst)
 
     rows = "\n".join(
-        f"{i}|{ANSI_SLOT_NAMES[i]}|{hex_val}"
+        f"{i}|{ANSI_SLOT_NAMES[i]}|{hex_val}|{palette.label_of(hex_val)}"
         for i, hex_val in enumerate(palette.ansi)
     )
     emit("bash/palette.tsv", rows + "\n")
@@ -700,4 +667,8 @@ def build_all(palette: Palette, out_dir: Path) -> list[Path]:
     emit(f"konsole/{palette.slug}.colorscheme", build_konsole_colorscheme(palette))
     emit("konsole/profile-overrides.ini", build_konsole_profile_overrides(palette))
     emit("zed/facet-dusk.json", json.dumps(build_zed_theme(palette), indent=2, ensure_ascii=False) + "\n")
+    jar = output_path(f"jetbrains/{PLUGIN_JAR}")
+    jar.write_bytes(build_plugin_jar(palette))
+    jar.chmod(0o644)
+    written.append(jar)
     return sorted(written)

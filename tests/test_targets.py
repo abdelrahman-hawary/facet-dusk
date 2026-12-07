@@ -9,8 +9,9 @@ import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+import zipfile
 
-from facet_dusk.color import hex_to_rgb, rgb_csv, rgb_to_hex
+from facet_dusk.color import hex_to_rgb, rgb_csv, rgb_to_hex, srgb_to_oklch
 from facet_dusk.palette import Palette
 from facet_dusk.targets import build_all, update_idea_icls
 
@@ -52,7 +53,7 @@ class BuildTargetsTests(unittest.TestCase):
             allowed = self.palette.allowed_hexes()
             for rel in rels_a:
                 path = out_a / rel
-                if path.name in ("palette.tsv", "palette-resolved.json"):
+                if path.name in ("palette.tsv", "palette-resolved.json") or path.suffix == ".jar":
                     continue
                 text = path.read_text(encoding="utf-8")
                 found = extract_colors(text)
@@ -64,6 +65,8 @@ class BuildTargetsTests(unittest.TestCase):
             self._check_bat(out_a)
             self._check_git(out_a)
             self._check_zed(out_a)
+            self._check_tmux(out_a)
+            self._check_jetbrains(out_a)
             self._check_bash_syntax(out_a)
 
     def test_build_preserves_unrelated_output(self):
@@ -105,7 +108,13 @@ class BuildTargetsTests(unittest.TestCase):
             ["git", "config", "--file", str(git_cfg), "--get", "log.graphColors"],
             text=True,
         ).strip()
-        self.assertEqual(graph_val.count("#"), 5)
+        self.assertEqual(graph_val.count("#"), 6)
+
+    def _check_tmux(self, out: Path) -> None:
+        conf = (out / "tmux" / "facet-dusk.tmux.conf").read_text(encoding="utf-8")
+        self.assertIn("client_prefix", conf)
+        self.assertIn("pane_in_mode", conf)
+        self.assertNotRegex(conf, r"^\s*(bind|unbind|set\S* .*(prefix|mouse|escape-time))", "theme must not change behavior")
 
     def _check_zed(self, out: Path) -> None:
         zed_data = json.loads((out / "zed" / "facet-dusk.json").read_text(encoding="utf-8"))
@@ -122,6 +131,43 @@ class BuildTargetsTests(unittest.TestCase):
         flat_colors += [s["color"] for s in style["syntax"].values()]
         stray = sorted({c[:7].upper() for c in flat_colors} - allowed)
         self.assertEqual(stray, [])
+
+    def _check_jetbrains(self, out: Path) -> None:
+        with zipfile.ZipFile(out / "jetbrains" / "facet-dusk-theme.jar") as jar:
+            self.assertEqual({i.date_time for i in jar.infolist()}, {(1980, 1, 1, 0, 0, 0)})
+            plugin = ET.fromstring(jar.read("META-INF/plugin.xml"))
+            provider = plugin.find("./extensions/themeProvider")
+            theme = json.loads(jar.read(provider.get("path").lstrip("/")))
+            scheme = ET.fromstring(jar.read(theme["editorScheme"].lstrip("/")))
+        self.assertEqual(theme["parentTheme"], "Islands Dark")
+        self.assertEqual(scheme.get("name"), self.palette.name)
+        self.assertNotIn(self.palette.version, json.dumps(theme), "installed bytes must not change per release")
+
+        # Every UI reference resolves, and every color stays cool: derived ramps may mix
+        # palette colors, but nothing may drift into the warm band or touch pure white.
+        names = set(theme["colors"])
+        colors: list[tuple[str, str]] = []
+        def walk(node, path):
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    walk(value, f"{path}.{key}")
+            elif isinstance(node, str):
+                if node.startswith("#"):
+                    colors.append((path, node))
+                else:
+                    self.assertIn(node, names, f"{path} references an unknown color")
+        walk(theme["colors"], "colors")
+        walk(theme["ui"], "ui")
+        walk(theme["icons"]["ColorPalette"], "icons")
+        for option in scheme.iter("option"):
+            value = option.get("value", "")
+            if re.fullmatch(r"[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?", value) and option.get("name") not in ("FONT_TYPE", "EFFECT_TYPE"):
+                colors.append((option.get("name"), "#" + value))
+        for path, value in colors:
+            hex_color = value[:7].upper()
+            lightness, chroma, hue = srgb_to_oklch(hex_color)
+            self.assertFalse(chroma > 0.02 and 20 <= hue <= 140, f"{path} {value} is warm")
+            self.assertLess(max(hex_to_rgb(hex_color)), 255, f"{path} {value} is pure white")
 
     def _check_bash_syntax(self, out: Path) -> None:
         for script in (

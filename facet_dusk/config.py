@@ -68,10 +68,17 @@ def ini_set(text: str, group: str, key: str, value: str) -> str:
     wrote_key = False
     prefix = f"{key}="
 
+    def append_to_group() -> None:
+        # Keep the blank line that separates groups after the new key, not before it.
+        at = len(out)
+        while at > 0 and not out[at - 1].strip():
+            at -= 1
+        out.insert(at, f"{key}={value}")
+
     for line in lines:
         if line.startswith("[") and line.endswith("]"):
             if ingroup and not wrote_key:
-                out.append(f"{key}={value}")
+                append_to_group()
                 wrote_key = True
             ingroup = line == f"[{group}]"
             if ingroup:
@@ -91,7 +98,7 @@ def ini_set(text: str, group: str, key: str, value: str) -> str:
         out.append(f"[{group}]")
         out.append(f"{key}={value}")
     elif ingroup and not wrote_key:
-        out.append(f"{key}={value}")
+        append_to_group()
 
     return ("\n".join(out) + "\n") if out else ""
 

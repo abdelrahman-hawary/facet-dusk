@@ -3,269 +3,285 @@
   "slug": "FacetDusk",
   "id": "facet-dusk",
   "families": {
-    "crimson": {
-      "normal": "#EE365D",
-      "bright": "#FC637E"
-    },
-    "orchid": {
-      "normal": "#D650A1",
-      "bright": "#E974BD"
-    },
-    "emerald": {
-      "normal": "#15AC67",
-      "bright": "#28CA80"
-    },
-    "turquoise": {
-      "normal": "#13A9B2",
-      "bright": "#24C8D2"
-    },
-    "sapphire": {
-      "normal": "#2287EE",
-      "bright": "#4CA2FA"
+    "magenta": {
+      "normal": "#ED5C9E",
+      "bright": "#F88DB9"
     },
     "amethyst": {
-      "normal": "#AA5AF4",
-      "bright": "#C082FC"
+      "normal": "#D57EE9",
+      "bright": "#E9A2F9"
+    },
+    "violet": {
+      "normal": "#9D84F5",
+      "bright": "#B9AAF8"
+    },
+    "sapphire": {
+      "normal": "#5AA1F6",
+      "bright": "#8FBEF8"
+    },
+    "cyan": {
+      "normal": "#5BCBF8",
+      "bright": "#88DBFD"
+    },
+    "aqua": {
+      "normal": "#38C3BC",
+      "bright": "#56E2DA"
+    },
+    "mint": {
+      "normal": "#57DCAE",
+      "bright": "#7CF2C6"
+    },
+    "emerald": {
+      "normal": "#41C36A",
+      "bright": "#66DE86"
     }
   },
   "foundation": {
     "canvas": {
-      "hex": "#070510",
-      "purpose": "Deep obsidian midnight-violet terminal and editor background"
+      "hex": "#0E0D1C",
+      "purpose": "Deep indigo-violet terminal and editor background, lifted off black to curb halation"
     },
     "surface_dim": {
-      "hex": "#0E091D",
-      "purpose": "Chrome, tmux status bar, secondary panels, dock/bar surfaces"
+      "hex": "#141326",
+      "purpose": "Chrome, tmux status bar, secondary panels"
     },
     "surface": {
-      "hex": "#150E2A",
-      "purpose": "Elevated overlay surface, active line highlight, active tmux window"
+      "hex": "#1C1A31",
+      "purpose": "Elevated overlays, active line, active tmux window"
     },
     "surface_hover": {
-      "hex": "#1F153C",
-      "purpose": "Hover state on buttons, rows, and list items"
+      "hex": "#24213F",
+      "purpose": "Hover state on rows, buttons, and list items"
     },
     "selection": {
-      "hex": "#2B1A50",
-      "purpose": "Deep imperial amethyst text and item selection background"
+      "hex": "#392C60",
+      "purpose": "Amethyst-indigo text and item selection background"
     },
     "search": {
-      "hex": "#151D40",
-      "purpose": "Deep cobalt-sapphire secondary search match background"
+      "hex": "#192F4F",
+      "purpose": "Sapphire secondary search-match background"
     },
     "search_current": {
-      "hex": "#103742",
-      "purpose": "Deep blue-teal active match and grep/less search band"
+      "hex": "#0A4C5B",
+      "purpose": "Deep cyan band for the active match in grep, ripgrep, less, and editors"
     },
     "text_match": {
-      "hex": "#96D9E4",
-      "purpose": "Soft cyan text for active search matches"
+      "hex": "#A4EEFA",
+      "purpose": "Glacial cyan text on the active search band"
     },
     "border_subtle": {
-      "hex": "#1D1436",
-      "purpose": "Indent guides, wrap guides, quiet chromatic indigo hairlines"
+      "hex": "#23213A",
+      "purpose": "Indent guides, wrap guides, quiet hairlines"
     },
     "border": {
-      "hex": "#2B1E4E",
-      "purpose": "Pane and panel structural violet-indigo dividers"
+      "hex": "#322E50",
+      "purpose": "Pane and panel dividers; ANSI 0 so black backgrounds read as a raised panel"
     },
     "frame": {
-      "hex": "#683B9E",
-      "purpose": "Structural amethyst for prompt frame, tree connectors, and inactive borders"
+      "hex": "#6A54A4",
+      "purpose": "Structural violet for the prompt frame, tree connectors, and inactive pane borders"
     },
     "gutter": {
-      "hex": "#8275CD",
-      "purpose": "Twilight indigo editor/bat line numbers and gutter grid"
+      "hex": "#7F83BC",
+      "purpose": "Line numbers in editors and bat"
     },
     "text_disabled": {
-      "hex": "#4C4585",
-      "purpose": "Muted midnight indigo disabled controls and invisible whitespace markers"
+      "hex": "#575782",
+      "purpose": "Disabled controls and invisible-whitespace markers"
     },
     "text_muted": {
-      "hex": "#7D72C8",
-      "purpose": "Dusk-iris comments, prompt separators, hints, ANSI 8"
+      "hex": "#858AC2",
+      "purpose": "Comments, separators, hints (ANSI 8)"
     },
     "text_secondary": {
-      "hex": "#8396EE",
-      "purpose": "Cornflower-periwinkle operators, punctuation, Git headers, inactive tmux tabs"
+      "hex": "#9CABE1",
+      "purpose": "Operators, punctuation, Git headers, inactive tmux windows"
     },
     "text_primary": {
-      "hex": "#AAB7F4",
-      "purpose": "Periwinkle primary terminal, console, and editor foreground (ANSI 7)"
+      "hex": "#BBC7F0",
+      "purpose": "Periwinkle body text for terminals, consoles, and editors (ANSI 7)"
     },
     "text_intense": {
-      "hex": "#B9C5FC",
-      "purpose": "Clear periwinkle intense/bold foreground, active titles and selected text (ANSI 15)"
+      "hex": "#D3DDFD",
+      "purpose": "Bold and selected text, active titles (ANSI 15); tinted, never pure white"
     }
   },
   "ansi": [
-    "@canvas",
-    "crimson.normal",
+    "@border",
+    "magenta.normal",
     "emerald.normal",
-    "orchid.normal",
-    "sapphire.normal",
     "amethyst.normal",
-    "turquoise.normal",
+    "sapphire.normal",
+    "violet.normal",
+    "cyan.normal",
     "@text_primary",
     "@text_muted",
-    "crimson.bright",
+    "magenta.bright",
     "emerald.bright",
-    "orchid.bright",
-    "sapphire.bright",
     "amethyst.bright",
-    "turquoise.bright",
+    "sapphire.bright",
+    "violet.bright",
+    "cyan.bright",
     "@text_intense"
   ],
   "text_tier": {
-    "crimson": "normal",
-    "orchid": "normal",
-    "emerald": "normal",
-    "turquoise": "normal",
+    "magenta": "normal",
+    "amethyst": "normal",
+    "violet": "normal",
     "sapphire": "normal",
-    "amethyst": "normal"
+    "cyan": "normal",
+    "aqua": "normal",
+    "mint": "normal",
+    "emerald": "normal"
   },
   "faint": {
     "toward": "canvas",
-    "weight": 0.80,
+    "weight": 0.8,
     "purpose": "SGR 2 faint text blends 80% base color with 20% canvas so dim text stays chromatic and legible"
   },
   "derived": {
     "diff_add_bg": {
       "from": "emerald.normal",
       "into": "canvas",
-      "weight": 0.20,
+      "weight": 0.2,
       "purpose": "Added-line diff background band"
     },
     "diff_del_bg": {
-      "from": "crimson.normal",
+      "from": "magenta.normal",
       "into": "canvas",
-      "weight": 0.20,
-      "purpose": "Removed-line diff background band"
+      "weight": 0.2,
+      "purpose": "Removed-line diff background band and setuid alerts"
     },
     "warning_bg": {
-      "from": "orchid.normal",
+      "from": "amethyst.normal",
       "into": "canvas",
-      "weight": 0.20,
+      "weight": 0.2,
       "purpose": "Modified/warning surface tint"
     },
     "info_bg": {
       "from": "sapphire.normal",
       "into": "canvas",
-      "weight": 0.20,
+      "weight": 0.2,
       "purpose": "Informational, debugger active line, and incoming merge band"
     },
     "renamed_bg": {
-      "from": "turquoise.normal",
+      "from": "cyan.normal",
       "into": "canvas",
-      "weight": 0.20,
+      "weight": 0.2,
       "purpose": "Renamed-file surface tint"
     },
     "hint_bg": {
-      "from": "amethyst.normal",
+      "from": "violet.normal",
       "into": "canvas",
-      "weight": 0.10,
+      "weight": 0.1,
       "purpose": "Inlay-hint and hint-diagnostic surface tint"
     }
   },
   "roles": {
     "prompt.frame": "@frame",
     "prompt.user": "emerald",
-    "prompt.root": "crimson",
+    "prompt.root": "magenta",
     "prompt.at": "@text_muted",
-    "prompt.host": "turquoise",
+    "prompt.host": "aqua",
     "prompt.sep": "@text_muted",
     "prompt.dir": "sapphire",
     "prompt.dir_leaf": "sapphire.bright",
     "prompt.dir_sep": "@text_muted",
-    "prompt.branch": "amethyst",
+    "prompt.branch": "violet",
     "prompt.ok": "emerald",
-    "prompt.fail": "crimson",
+    "prompt.fail": "magenta",
     "prompt.duration": "@text_secondary",
+    "prompt.jobs": "violet",
+    "prompt.venv": "mint",
     "prompt.git_added": "emerald",
-    "prompt.git_modified": "orchid",
-    "prompt.git_deleted": "crimson",
-    "prompt.git_untracked": "turquoise",
-    "prompt.git_ahead": "turquoise",
-    "prompt.git_behind": "crimson",
-    "prompt.exit_code": "crimson",
+    "prompt.git_modified": "amethyst",
+    "prompt.git_deleted": "magenta",
+    "prompt.git_untracked": "cyan",
+    "prompt.git_conflict": "magenta.bright",
+    "prompt.git_ahead": "cyan",
+    "prompt.git_behind": "amethyst",
+    "prompt.exit_code": "magenta",
     "files.directory": "sapphire",
     "files.writable_dir": "sapphire.bright",
     "files.executable": "emerald",
-    "files.config": "orchid",
-    "files.archive": "crimson",
-    "files.media": "amethyst",
-    "files.symlink": "turquoise",
-    "files.broken": "crimson",
+    "files.config": "amethyst",
+    "files.archive": "magenta",
+    "files.media": "violet",
+    "files.symlink": "cyan",
+    "files.broken": "magenta",
     "files.regular": "@text_primary",
-    "files.log": "sapphire",
+    "files.log": "aqua",
     "files.connector": "@frame",
-    "files.special": "orchid.bright",
+    "files.special": "violet.bright",
     "files.alert_bg": "~diff_del_bg",
-    "files.alert_fg": "crimson.bright",
-    "syntax.keyword": "crimson",
-    "syntax.function": "turquoise",
-    "syntax.class": "sapphire",
-    "syntax.string": "emerald",
-    "syntax.number": "amethyst",
-    "syntax.constant": "amethyst",
-    "syntax.decorator": "orchid",
+    "files.alert_fg": "magenta.bright",
+    "syntax.keyword": "magenta",
+    "syntax.function": "aqua.bright",
+    "syntax.class": "sapphire.bright",
+    "syntax.string": "mint",
+    "syntax.number": "violet.bright",
+    "syntax.constant": "violet.bright",
+    "syntax.decorator": "amethyst",
     "syntax.punctuation": "@text_secondary",
     "syntax.text": "@text_primary",
     "syntax.comment": "@text_muted",
-    "syntax.invalid": "crimson.bright",
-    "syntax.heading": "sapphire",
-    "syntax.link": "turquoise",
-    "syntax.raw": "emerald",
+    "syntax.invalid": "magenta.bright",
+    "syntax.heading": "sapphire.bright",
+    "syntax.link": "cyan.bright",
+    "syntax.raw": "mint",
+    "syntax.escape": "cyan",
     "syntax.line_highlight": "@surface",
     "syntax.gutter": "@gutter",
     "syntax.selection": "@selection",
     "git.diff_meta": "sapphire",
-    "git.diff_frag": "amethyst",
-    "git.diff_func": "turquoise",
+    "git.diff_frag": "violet",
+    "git.diff_func": "aqua",
     "git.diff_commit": "amethyst",
-    "git.old_fg": "crimson.bright",
+    "git.old_fg": "magenta.bright",
     "git.old_bg": "~diff_del_bg",
     "git.new_fg": "emerald.bright",
     "git.new_bg": "~diff_add_bg",
     "git.added": "emerald",
-    "git.deleted": "crimson",
-    "git.modified": "orchid",
-    "git.untracked": "turquoise",
-    "git.branch": "amethyst",
-    "git.branch_current": "amethyst.bright",
+    "git.deleted": "magenta",
+    "git.modified": "amethyst",
+    "git.untracked": "cyan",
+    "git.branch": "violet",
+    "git.branch_current": "violet.bright",
     "git.branch_remote": "sapphire",
-    "git.path": "turquoise",
+    "git.path": "cyan",
     "git.header": "@text_secondary",
-    "git.error": "crimson",
-    "git.warning": "orchid.bright",
+    "git.error": "magenta",
+    "git.warning": "amethyst.bright",
     "git.hint": "@text_muted",
-    "git.tag": "orchid",
-    "git.head": "turquoise.bright",
+    "git.tag": "amethyst",
+    "git.head": "cyan.bright",
     "tmux.status_bg": "@surface_dim",
     "tmux.status_fg": "@text_primary",
     "tmux.window_inactive_fg": "@text_secondary",
-    "tmux.window_active_fg": "turquoise.bright",
+    "tmux.window_active_fg": "cyan.bright",
     "tmux.window_active_bg": "@surface",
-    "tmux.window_activity_fg": "orchid.bright",
-    "tmux.window_bell_fg": "crimson.bright",
+    "tmux.window_activity_fg": "amethyst.bright",
+    "tmux.window_bell_fg": "magenta.bright",
     "tmux.border": "@frame",
-    "tmux.border_active": "amethyst.bright",
-    "tmux.message_fg": "turquoise.bright",
+    "tmux.border_active": "violet.bright",
+    "tmux.message_fg": "cyan.bright",
     "tmux.message_bg": "@surface",
     "tmux.session_dot": "emerald.bright",
-    "tmux.clock": "emerald.bright",
+    "tmux.prefix": "amethyst.bright",
+    "tmux.mode": "cyan.bright",
+    "tmux.clock": "cyan.bright",
     "tmux.right_time": "@text_secondary",
-    "tmux.right_host": "turquoise.bright",
+    "tmux.right_host": "aqua",
     "grep.match_bg": "@search_current",
     "grep.match_fg": "@text_match",
-    "grep.filename": "turquoise",
+    "grep.filename": "cyan",
     "grep.line_number": "sapphire",
     "grep.separator": "@text_muted",
     "less.bold": "sapphire.bright",
-    "less.underline": "emerald",
+    "less.underline": "mint",
     "less.standout_fg": "@text_match",
     "less.standout_bg": "@search_current",
-    "readline.completion_prefix": "orchid.bright",
+    "readline.completion_prefix": "cyan.bright",
     "fastfetch.keys": "sapphire",
     "fastfetch.title": "emerald",
     "fastfetch.separator": "@text_muted",
@@ -274,7 +290,7 @@
     "konsole.foreground_intense": "@text_intense",
     "konsole.background": "@canvas",
     "konsole.background_intense": "@canvas",
-    "konsole.cursor": "turquoise.bright",
+    "konsole.cursor": "cyan.bright",
     "konsole.cursor_text": "@canvas",
     "selection.fg": "@text_intense",
     "selection.bg": "@selection",
@@ -284,30 +300,30 @@
     "search.current_bg": "@search_current",
     "code.text": "@text_primary",
     "code.emphasis": "@text_intense",
-    "code.keyword": "crimson.normal",
-    "code.self": "crimson.normal",
+    "code.keyword": "magenta.normal",
+    "code.self": "magenta.normal",
     "code.type": "sapphire.bright",
     "code.type_builtin": "sapphire.normal",
     "code.namespace": "@text_secondary",
-    "code.function": "turquoise.bright",
-    "code.function_builtin": "turquoise.normal",
-    "code.string": "emerald.bright",
-    "code.string_alt": "emerald.normal",
-    "code.escape": "orchid.bright",
-    "code.number": "amethyst.bright",
-    "code.constant": "amethyst.bright",
-    "code.constant_builtin": "amethyst.normal",
-    "code.annotation": "orchid.normal",
+    "code.function": "aqua.bright",
+    "code.function_builtin": "aqua.normal",
+    "code.string": "mint.normal",
+    "code.string_alt": "cyan.normal",
+    "code.escape": "cyan.bright",
+    "code.number": "violet.bright",
+    "code.constant": "violet.bright",
+    "code.constant_builtin": "violet.normal",
+    "code.annotation": "amethyst.normal",
     "code.property": "@text_primary",
     "code.operator": "@text_secondary",
     "code.punctuation": "@text_secondary",
     "code.comment": "@text_muted",
     "code.heading": "sapphire.bright",
-    "code.link": "turquoise.bright",
-    "code.tag": "crimson.normal",
+    "code.link": "cyan.bright",
+    "code.tag": "magenta.normal",
     "code.hint": "@text_muted",
-    "status.error": "crimson.bright",
-    "status.warning": "orchid.bright",
+    "status.error": "magenta.bright",
+    "status.warning": "amethyst.bright",
     "status.info": "sapphire.bright",
     "status.success": "emerald.bright",
     "status.hint": "@text_muted",
@@ -315,19 +331,54 @@
     "ui.text_muted": "@text_secondary",
     "ui.text_subtle": "@text_muted",
     "ui.text_disabled": "@text_disabled",
-    "ui.accent": "amethyst.bright",
-    "ui.focus": "amethyst.normal",
-    "ui.cursor": "turquoise.bright",
+    "ui.accent": "violet.bright",
+    "ui.focus": "violet.normal",
+    "ui.cursor": "cyan.bright",
     "ui.canvas": "@canvas",
     "ui.chrome": "@surface_dim",
     "ui.elevated": "@surface",
     "ui.hover": "@surface_hover",
     "ui.selected": "@selection",
     "jq.null": "@text_muted",
-    "jq.boolean": "amethyst",
-    "jq.number": "amethyst",
-    "jq.string": "emerald",
-    "jq.punctuation": "@text_primary",
+    "jq.boolean": "violet.bright",
+    "jq.number": "violet.bright",
+    "jq.string": "mint",
+    "jq.punctuation": "@text_secondary",
     "jq.key": "sapphire.bright"
+    },
+  "jetbrains_icons": {
+    "purpose": "IntelliJ's stock dark icon colors (keys) recolored to Facet Dusk (values). family.tier*w mixes the color into the canvas at weight w for dark icon fills.",
+    "map": {
+      "#F0F1F2": "@text_intense",
+      "#CED0D6": "@text_secondary",
+      "#B4B8BF": "@text_primary",
+      "#9DA0A8": "@text_muted",
+      "#868A91": "@text_muted",
+      "#6F737A": "@text_disabled",
+      "#5A5D63": "@text_disabled",
+      "#43454A": "@border",
+      "#2B2D30": "@surface",
+      "#27282E": "@surface_dim",
+      "#1E1F22": "@canvas",
+      "#548AF7": "sapphire.normal",
+      "#3574F0": "sapphire.normal",
+      "#25324D": "sapphire.normal*0.22",
+      "#DB5C5C": "magenta.normal",
+      "#E55765": "magenta.normal",
+      "#402929": "magenta.normal*0.2",
+      "#57965C": "emerald.normal",
+      "#5FAD65": "emerald.normal",
+      "#43A047": "emerald.normal",
+      "#253627": "emerald.normal*0.2",
+      "#F2C55C": "amethyst.bright",
+      "#D6AE58": "amethyst.normal",
+      "#3D3223": "amethyst.normal*0.2",
+      "#E08855": "cyan.bright",
+      "#C77D55": "cyan.normal",
+      "#45322B": "cyan.normal*0.2",
+      "#B589EC": "violet.normal",
+      "#A571E6": "violet.normal",
+      "#2F2936": "violet.normal*0.2"
+    }
   }
 }

@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 
 from facet_dusk.config import (BLOCK_BEGIN, RollbackGuard, apply_managed_block, ini_get,
                                ini_set, ini_unset, strip_managed_blocks)
+from facet_dusk import jetbrains
 from facet_dusk.palette import Palette
 from facet_dusk.targets import HEADER, build_all, build_konsole_profile_overrides, update_idea_icls
 
@@ -122,6 +123,49 @@ def _is_real_user_home(home: Path) -> bool:
         real_home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
         return home.resolve() == real_home
     except KeyError:
+        return False
+
+
+@dataclass(frozen=True)
+class JetBrainsPaths:
+    config: Path
+    plugins: Path
+
+    @property
+    def jar(self) -> Path:
+        return self.plugins / jetbrains.PLUGIN_JAR
+
+    @property
+    def laf(self) -> Path:
+        return self.config / "options" / "laf.xml"
+
+    @property
+    def scheme_selection(self) -> Path:
+        return self.config / "options" / "colors.scheme.xml"
+
+    def scheme_file(self, name: str) -> Path:
+        return self.config / "colors" / f"{name}.icls"
+
+
+def discover_jetbrains(paths: HostPaths) -> JetBrainsPaths | None:
+    """Newest IntelliJ IDEA configuration and its plugin directory, if the IDE has been run."""
+    configs = sorted((paths.config / "JetBrains").glob("IntelliJIdea*"), reverse=True)
+    configs = [cfg for cfg in configs if (cfg / "options").is_dir()]
+    if not configs:
+        return None
+    return JetBrainsPaths(configs[0], paths.data / "JetBrains" / configs[0].name)
+
+
+def _read(path: Path) -> str | None:
+    return path.read_text(encoding="utf-8") if path.is_file() else None
+
+
+def _owned_plugin_jar(path: Path) -> bool:
+    import zipfile
+    try:
+        with zipfile.ZipFile(path) as jar:
+            return f"<id>{jetbrains.PLUGIN_ID}</id>" in jar.read("META-INF/plugin.xml").decode("utf-8")
+    except (OSError, KeyError, zipfile.BadZipFile):
         return False
 
 
@@ -233,18 +277,25 @@ def install(
     with_jetbrains: bool = False,
     idea_scheme_path: Path | None = None,
     zed_theme_path: Path | None = None,
+    live: bool = False,
     dry_run: bool = False,
 ) -> list[str]:
-    """Install or idempotently update Facet Dusk on the target `HostPaths`."""
+    """Install or idempotently update Facet Dusk on the target `HostPaths`.
+
+    `live` permits updating Konsole's colorscheme and profile color keys while Konsole runs.
+    Running windows keep their loaded colors; new Konsole instances read the update.
+    """
     hp = paths or HostPaths.from_env()
     actions: list[str] = []
 
     if not dry_run and _is_real_user_home(hp.home):
         running = _running_process_names()
         if (with_jetbrains or idea_scheme_path) and "intellij-idea" in running:
-            raise RuntimeError("IntelliJ IDEA is currently running; close it before modifying its .icls scheme.")
-        if "konsole" in running:
-            raise RuntimeError("Konsole is currently running; close it before updating its profile or colorscheme.")
+            raise RuntimeError("IntelliJ IDEA is currently running; close it before changing its theme or schemes.")
+        if "konsole" in running and not live:
+            raise RuntimeError("Konsole is running. Close it, or pass --live to update its colors in place.")
+        if "konsole" in running and set_default_konsole:
+            raise RuntimeError("Konsole rewrites konsolerc while running; set the default profile with Konsole closed.")
 
     with tempfile.TemporaryDirectory(prefix="facet-dusk-stage-") as stage_raw:
         stage = Path(stage_raw) / "runtime"
@@ -253,10 +304,10 @@ def install(
         bat_exe = _bat_binary()
         bat_themes_dir = _bat_config_dir(bat_exe) / "themes" if bat_exe else None
         bat_cache_dir = _bat_cache_dir(bat_exe) if bat_exe else None
-        resolved_idea = idea_scheme_path or (discover_idea_scheme(hp) if with_jetbrains else None)
-
-        if with_jetbrains and resolved_idea is None:
-            raise ValueError("No writable IntelliJ scheme found. Select a scheme copy or pass --idea-scheme.")
+        resolved_idea = idea_scheme_path
+        jb = discover_jetbrains(hp) if with_jetbrains else None
+        if with_jetbrains and jb is None:
+            raise ValueError("No IntelliJ IDEA configuration found. Start the IDE once, then install again.")
 
         if dry_run:
             actions.append(f"[dry-run] stage and deploy theme runtime to {hp.target_dir}")
@@ -269,6 +320,9 @@ def install(
                 actions.append(f"[dry-run] install bat theme {palette.slug}.tmTheme and rebuild cache")
             if fastfetch_default:
                 actions.append(f"[dry-run] install fastfetch preset to {hp.fastfetch_default}")
+            if jb:
+                actions.append(f"[dry-run] install the {palette.name} IntelliJ theme plugin into {jb.plugins}")
+                actions.append(f"[dry-run] select the {palette.name} UI theme and editor scheme in {jb.config}")
             if resolved_idea:
                 actions.append(f"[dry-run] update JetBrains console/terminal keys in {resolved_idea}")
             if zed_theme_path:
@@ -311,6 +365,14 @@ def install(
                     guard.capture(bat_cache_dir / cache_file)
             if resolved_idea:
                 guard.capture(resolved_idea.resolve())
+            if jb:
+                user_scheme = jb.scheme_file(jetbrains.user_scheme_name(palette))
+                for p in (jb.jar, jb.laf, jb.scheme_selection, user_scheme):
+                    if p.is_symlink():
+                        raise ValueError(f"Unexpected symlink in IntelliJ configuration: {p}")
+                    guard.capture(p)
+                if jb.jar.exists() and not _owned_plugin_jar(jb.jar):
+                    raise ValueError(f"Existing plugin belongs to another configuration: {jb.jar}")
             if zed_theme_path:
                 guard.capture(zed_theme_path.resolve())
 
@@ -427,6 +489,9 @@ def install(
             actions.append(f"linked {link_path}")
 
             # Optional IDE integrations
+            if jb:
+                actions += _install_jetbrains(palette, jb, receipt)
+                _write_text_preserve_mode(receipt_path, json.dumps(receipt, sort_keys=True) + "\n", 0o600)
             if resolved_idea:
                 before_xml = resolved_idea.read_text(encoding="utf-8")
                 after_xml = update_idea_icls(before_xml, palette)
@@ -442,6 +507,71 @@ def install(
     return actions
 
 
+def _install_jetbrains(palette: Palette, jb: JetBrainsPaths, receipt: dict) -> list[str]:
+    """Install the theme plugin and select its UI theme and editable editor scheme."""
+    actions: list[str] = []
+    jar = jetbrains.build_plugin_jar(palette)
+    if not jb.jar.is_file() or jb.jar.read_bytes() != jar:
+        jb.plugins.mkdir(parents=True, exist_ok=True)
+        jb.jar.write_bytes(jar)
+        jb.jar.chmod(0o644)
+    actions.append(f"installed IntelliJ theme plugin {jb.jar}")
+
+    name = jetbrains.user_scheme_name(palette)
+    user_scheme = jb.scheme_file(name)
+    laf_text, selection_text = _read(jb.laf), _read(jb.scheme_selection)
+    previous = jetbrains.selected("scheme", selection_text)
+    state = receipt.setdefault("jetbrains", {})
+    if jetbrains.selected("laf", laf_text) != jetbrains.THEME_ID:
+        state["previous_laf"] = laf_text
+    if previous != name:
+        state["previous_scheme"] = previous
+    if "created_scheme" not in state:
+        state["created_scheme"] = not user_scheme.exists()
+
+    # Keep the fonts of our scheme, or of the scheme it replaces, when regenerating it.
+    carry = _read(user_scheme)
+    if carry is None and previous and Path(previous).name == previous:
+        carry = _read(jb.scheme_file(previous))
+    user_scheme.parent.mkdir(parents=True, exist_ok=True)
+    _write_text_preserve_mode(user_scheme, jetbrains.build_user_scheme(palette, carry))
+    _write_text_preserve_mode(jb.laf, jetbrains.select("laf", jetbrains.THEME_ID, laf_text))
+    _write_text_preserve_mode(jb.scheme_selection, jetbrains.select("scheme", name, selection_text))
+    actions.append(f"selected the {palette.name} UI theme and editor scheme {user_scheme}")
+    return actions
+
+
+def _uninstall_jetbrains(palette: Palette, jb: JetBrainsPaths, receipt: dict, guard: RollbackGuard) -> list[str]:
+    actions: list[str] = []
+    state = receipt.get("jetbrains", {})
+    name = jetbrains.user_scheme_name(palette)
+    user_scheme = jb.scheme_file(name)
+    for p in (jb.jar, jb.laf, jb.scheme_selection, user_scheme):
+        guard.capture(p)
+    laf_text, selection_text = _read(jb.laf), _read(jb.scheme_selection)
+    if jetbrains.selected("laf", laf_text) == jetbrains.THEME_ID:
+        previous_laf = state.get("previous_laf")
+        if previous_laf is None:
+            jb.laf.unlink()
+        else:
+            _write_text_preserve_mode(jb.laf, previous_laf)
+        actions.append(f"restored the previous IntelliJ UI theme in {jb.laf}")
+    if jetbrains.selected("scheme", selection_text) == name:
+        previous = state.get("previous_scheme")
+        if previous:
+            _write_text_preserve_mode(jb.scheme_selection, jetbrains.select("scheme", previous, selection_text))
+        else:
+            jb.scheme_selection.unlink()
+        actions.append(f"restored the previous IntelliJ editor scheme in {jb.scheme_selection}")
+    if state.get("created_scheme") and user_scheme.is_file():
+        user_scheme.unlink()
+        actions.append(f"removed IntelliJ scheme {user_scheme}")
+    if jb.jar.is_file() and _owned_plugin_jar(jb.jar):
+        jb.jar.unlink()
+        actions.append(f"removed IntelliJ theme plugin {jb.jar}")
+    return actions
+
+
 def uninstall(palette: Palette, paths: HostPaths | None = None, *, dry_run: bool = False) -> list[str]:
     """Cleanly remove Facet Dusk integrations while preserving unrelated user config."""
     hp = paths or HostPaths.from_env()
@@ -453,8 +583,12 @@ def uninstall(palette: Palette, paths: HostPaths | None = None, *, dry_run: bool
         actions.append(f"[dry-run] remove {hp.target_dir}, symlink, Konsole scheme, and bat theme")
         return actions
 
-    if _is_real_user_home(hp.home) and "konsole" in _running_process_names():
-        raise RuntimeError("Close Konsole before removing its colorscheme.")
+    if _is_real_user_home(hp.home):
+        running = _running_process_names()
+        if "konsole" in running:
+            raise RuntimeError("Close Konsole before removing its colorscheme.")
+        if "intellij-idea" in running:
+            raise RuntimeError("Close IntelliJ IDEA before restoring its theme and scheme.")
 
     with _transaction(hp) as guard:
         receipt_path, receipt = _profile_receipt(hp)
@@ -558,6 +692,10 @@ def uninstall(palette: Palette, paths: HostPaths | None = None, *, dry_run: bool
                 hp.fastfetch_default.unlink()
                 actions.append(f"removed generated fastfetch config {hp.fastfetch_default}")
 
+        jb = discover_jetbrains(hp)
+        if jb and (receipt.get("jetbrains") or jb.jar.is_file()):
+            actions += _uninstall_jetbrains(palette, jb, receipt, guard)
+
         receipt_path.unlink(missing_ok=True)
         owned = list(_runtime_files(hp))
         for dest in owned:
@@ -588,6 +726,7 @@ def audit(palette: Palette, paths: HostPaths | None = None) -> dict[str, object]
             bat_themes = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
 
     idea_scheme = discover_idea_scheme(hp)
+    jb = discover_jetbrains(hp)
     with tempfile.TemporaryDirectory(prefix="facet-dusk-audit-") as tmp:
         staged = Path(tmp)
         build_all(palette, staged)
@@ -619,7 +758,9 @@ def audit(palette: Palette, paths: HostPaths | None = None) -> dict[str, object]
         "tmux_block": hooks[hp.tmux_conf],
         "git_include": includes.returncode == 0 and includes.stdout.splitlines().count(git_include) == 1,
         "konsole_scheme": scheme not in drift,
-        "konsole_profile": ini_get(profile, "Appearance", "ColorScheme") == palette.slug,
+        "konsole_profile": bool(profile) and all(
+            ini_get(profile, group, key) == value for group, key, value in _profile_keys(palette)
+        ),
         "konsole_default_profile": (
             ini_get(hp.konsolerc.read_text(encoding="utf-8"), "Desktop Entry", "DefaultProfile")
             if hp.konsolerc.is_file()
@@ -631,4 +772,19 @@ def audit(palette: Palette, paths: HostPaths | None = None) -> dict[str, object]
         "fastfetch_default": _owned_link(hp.fastfetch_default, hp.target_dir / "fastfetch/facet-dusk.jsonc"),
         "idea_colors_current": _idea_colors_current(idea_scheme, palette) if idea_scheme else None,
         "idea_scheme": str(idea_scheme) if idea_scheme else None,
+        **_audit_jetbrains(palette, jb),
+    }
+
+
+def _audit_jetbrains(palette: Palette, jb: JetBrainsPaths | None) -> dict[str, object]:
+    if jb is None:
+        return {"jetbrains_plugin": None, "jetbrains_selected": None, "jetbrains_scheme_current": None}
+    name = jetbrains.user_scheme_name(palette)
+    scheme = _read(jb.scheme_file(name))
+    return {
+        "jetbrains_plugin": jb.jar.is_file() and jb.jar.read_bytes() == jetbrains.build_plugin_jar(palette),
+        "jetbrains_selected": jetbrains.selected("laf", _read(jb.laf)) == jetbrains.THEME_ID
+                              and jetbrains.selected("scheme", _read(jb.scheme_selection)) == name,
+        "jetbrains_scheme_current": scheme is not None and ET.canonicalize(scheme, strip_text=True)
+                                    == ET.canonicalize(jetbrains.build_user_scheme(palette, scheme), strip_text=True),
     }

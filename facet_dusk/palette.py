@@ -88,6 +88,16 @@ class Palette:
             k: self.resolve(ref) for k, ref in self.role_refs.items()
         }
 
+        icons = raw.get("jetbrains_icons", {})
+        self.jetbrains_icons: dict[str, str] = {
+            norm_hex(source): str(target) for source, target in icons.get("map", {}).items()
+        }
+        for target in self.jetbrains_icons.values():
+            ref, _, weight = target.partition("*")
+            self.resolve(ref)
+            if weight and not 0.0 < float(weight) < 1.0:
+                raise ValueError(f"Icon mix weight must be between 0 and 1: {target!r}")
+
     def _resolve_family_tier(self, ref: str) -> str:
         fam, tier = ref.split(".", 1)
         if fam not in self.families or tier not in self.families[fam]:

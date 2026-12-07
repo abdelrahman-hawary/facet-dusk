@@ -136,6 +136,83 @@ class InstallerLifecycleTests(unittest.TestCase):
                 self.assertNotIn("facet-dusk.gitconfig", hp.gitconfig.read_text(encoding="utf-8"))
                 self.assertIn("[user]", hp.gitconfig.read_text(encoding="utf-8"))
 
+    def _env(self, root: Path, hp: HostPaths) -> dict[str, str]:
+        return {
+            "HOME": str(root),
+            "XDG_CONFIG_HOME": str(hp.config),
+            "XDG_DATA_HOME": str(hp.data),
+            "XDG_CACHE_HOME": str(root / ".cache"),
+            "BAT_CONFIG_DIR": str(hp.config / "bat"),
+            "BAT_CACHE_PATH": str(root / ".cache" / "bat"),
+        }
+
+    def test_jetbrains_theme_selection_round_trip(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="facet-dusk-jb-") as tmp:
+            root = Path(tmp)
+            hp = self._make_host(root)
+            ide = hp.config / "JetBrains" / "IntelliJIdea2026.3"
+            (ide / "options").mkdir(parents=True)
+            (ide / "colors").mkdir()
+            (ide / "options" / "colors.scheme.xml").write_text(
+                '<application>\n  <component name="EditorColorsManagerImpl">\n'
+                '    <global_color_scheme name="_@user_Islands Dark" />\n  </component>\n</application>\n')
+            (ide / "options" / "ui.lnf.xml").write_text(
+                '<application>\n  <component name="UISettings">\n'
+                '    <option name="UI_DENSITY" value="COMPACT" />\n  </component>\n</application>\n')
+            (ide / "colors" / "_@user_Islands Dark.icls").write_text(
+                '<scheme name="_@user_Islands Dark" version="142" parent_scheme="Darcula">\n'
+                '  <option name="EDITOR_FONT_NAME" value="JetBrains Mono" />\n'
+                '  <option name="LINE_SPACING" value="1.2" />\n</scheme>\n')
+            plugins = hp.data / "JetBrains" / ide.name
+            (plugins / "SomePlugin" / "lib").mkdir(parents=True)
+            (plugins / "SomePlugin" / "lib" / "some.jar").write_text("keep")
+            before = _snapshot_tree(root)
+
+            with mock.patch.dict(os.environ, self._env(root, hp)):
+                install(self.palette, hp, with_jetbrains=True)
+                snap = _snapshot_tree(root)
+                install(self.palette, hp, with_jetbrains=True)
+                self.assertEqual(_snapshot_tree(root), snap, "reinstall must not change anything")
+
+                report = audit(self.palette, hp)
+                for key in ("jetbrains_plugin", "jetbrains_selected", "jetbrains_scheme_current", "idea_colors_current"):
+                    self.assertTrue(report[key], key)
+                scheme = (ide / "colors" / "_@user_Facet Dusk.icls").read_text()
+                self.assertIn('name="EDITOR_FONT_NAME" value="JetBrains Mono"', scheme)
+                self.assertIn('name="LINE_SPACING" value="1.2"', scheme)
+                self.assertIn('themeId="FacetDusk"', (ide / "options" / "laf.xml").read_text())
+                self.assertTrue((plugins / "facet-dusk-theme.jar").is_file())
+
+                uninstall(self.palette, hp)
+            after = _snapshot_tree(root)
+            for rel, digest in before.items():
+                if rel.startswith(".config/JetBrains") or rel.startswith(".local/share/JetBrains"):
+                    self.assertEqual(after.get(rel), digest, f"{rel} was not restored")
+            self.assertFalse((ide / "options" / "laf.xml").exists())
+            self.assertFalse((plugins / "facet-dusk-theme.jar").exists())
+            self.assertFalse((ide / "colors" / "_@user_Facet Dusk.icls").exists())
+
+    def test_live_mode_permits_only_konsole_color_updates(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="facet-dusk-live-") as tmp:
+            root = Path(tmp)
+            hp = self._make_host(root)
+            with mock.patch.dict(os.environ, self._env(root, hp)), \
+                 mock.patch("facet_dusk.installer._is_real_user_home", return_value=True), \
+                 mock.patch("facet_dusk.installer._running_process_names", return_value={"konsole"}):
+                before = _snapshot_tree(root)
+                with self.assertRaisesRegex(RuntimeError, "--live"):
+                    install(self.palette, hp)
+                with self.assertRaisesRegex(RuntimeError, "konsolerc"):
+                    install(self.palette, hp, live=True, set_default_konsole=True)
+                self.assertEqual(_snapshot_tree(root), before)
+                install(self.palette, hp, live=True)
+                self.assertTrue(audit(self.palette, hp)["konsole_profile"])
+                self.assertIn("DefaultProfile=User.profile", hp.konsolerc.read_text())
+            with mock.patch("facet_dusk.installer._is_real_user_home", return_value=True), \
+                 mock.patch("facet_dusk.installer._running_process_names", return_value={"intellij-idea"}):
+                with self.assertRaisesRegex(RuntimeError, "IntelliJ"):
+                    install(self.palette, hp, live=True, with_jetbrains=True)
+
     def test_foreign_theme_symlink_refused_before_write(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

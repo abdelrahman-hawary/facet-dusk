@@ -40,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     p_inst.add_argument("--with-jetbrains", action="store_true")
     p_inst.add_argument("--idea-scheme", type=Path)
     p_inst.add_argument("--zed-theme", type=Path)
+    p_inst.add_argument("--live", action="store_true",
+                        help="Update Konsole colors while Konsole runs; open windows keep their loaded colors")
 
     p_un = sub.add_parser("uninstall", help="Remove Facet Dusk integrations cleanly")
     p_un.add_argument("--dry-run", action="store_true")
@@ -77,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
             with_jetbrains=args.with_jetbrains,
             idea_scheme_path=args.idea_scheme,
             zed_theme_path=args.zed_theme,
+            live=args.live,
             dry_run=args.dry_run,
         )
         for item in actions:
@@ -107,7 +110,11 @@ def main(argv: list[str] | None = None) -> int:
             report = audit(palette, HostPaths.from_env())
             required = ("runtime_present", "bash_block", "inputrc_block", "tmux_block",
                         "git_include", "konsole_profile", "palette_symlink")
-            if report["drift"] or report["bat_theme_registered"] is False or not all(report[k] for k in required):
+            # An installed JetBrains integration must be current too; an absent one is fine.
+            stale_ide = any(report[k] is False for k in ("jetbrains_scheme_current", "idea_colors_current")) or (
+                report["jetbrains_selected"] and not report["jetbrains_plugin"])
+            if (report["drift"] or report["bat_theme_registered"] is False or stale_ide
+                    or not all(report[k] for k in required)):
                 parser.error("Installed integration checks failed. Inspect the audit report.")
             try:
                 release = finalize(REPO_ROOT, date.today(), expected_head=head)
